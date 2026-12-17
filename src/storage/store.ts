@@ -1,0 +1,80 @@
+export type ClientSecret = {
+  hash: string;
+  expiresAt?: number;
+};
+
+export type Client = {
+  clientId: string;
+  displayName: string;
+  clientSecrets: ClientSecret[];
+  redirectUris: string[];
+  logoutUris: string[];
+  enabled: boolean;
+};
+
+export type NewClient = Omit<Client, 'clientSecrets'> & { clientSecretHash: string };
+export type ClientAuditAction = 'client.created' | 'client.secret.rotated' | 'client.enabled' | 'client.disabled';
+
+export type User = {
+  id: string;
+  issuer: string;
+  subject: string;
+  email?: string;
+  emailVerified: boolean;
+  name?: string;
+  disabled: boolean;
+};
+
+export type AuthorizationCode = {
+  hash: string;
+  clientId: string;
+  userId: string;
+  redirectUri: string;
+  codeChallenge: string;
+  nonce: string;
+  scopes: string[];
+  expiresAt: number;
+  usedAt?: number;
+};
+
+export type AuthorizationFlow = {
+  stateHash: string;
+  clientState: string;
+  clientId: string;
+  redirectUri: string;
+  codeChallenge: string;
+  verifierCiphertext: string;
+  upstreamNonce: string;
+  downstreamNonce: string;
+  scopes: string[];
+  expiresAt: number;
+};
+
+export type Session = {
+  hash: string;
+  userId: string;
+  expiresAt: number;
+  revokedAt?: number;
+};
+
+export interface Store {
+  initialize(): Promise<void>;
+  close(): Promise<void>;
+  checkHealth(): Promise<void>;
+  incrementRateLimit(bucketHash: string, windowMs: number): Promise<{ count: number; retryAfterSeconds: number }>;
+  cleanupExpiredRecords(batchSize: number): Promise<number>;
+  getClient(clientId: string): Promise<Client | null>;
+  createClient(client: NewClient, actor: string): Promise<void>;
+  rotateClientSecret(clientId: string, secretHash: string, previousValidUntil: number, actor: string): Promise<void>;
+  setClientEnabled(clientId: string, enabled: boolean, actor: string): Promise<void>;
+  getUser(issuer: string, subject: string): Promise<User | null>;
+  getUserById(id: string): Promise<User | null>;
+  upsertUser(user: Omit<User, 'id'>): Promise<User>;
+  putFlow(flow: AuthorizationFlow): Promise<void>;
+  consumeFlow(stateHash: string): Promise<AuthorizationFlow | null>;
+  putCode(code: AuthorizationCode): Promise<void>;
+  consumeCode(hash: string, clientId: string, redirectUri: string, codeChallenge: string): Promise<AuthorizationCode | null>;
+  putSession(session: Session): Promise<void>;
+  getSession(hash: string): Promise<Session | null>;
+  revokeSession(hash: string): Promise<void>;
+}

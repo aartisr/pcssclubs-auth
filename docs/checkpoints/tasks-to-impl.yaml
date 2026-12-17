@@ -1,0 +1,113 @@
+metadata:
+  generated: "2026-12-17T12:47:53-05:00"
+  source_tasks: "docs/IMPLEMENTATION_PLAN.md#S7-T02,S7-T03"
+  last_updated: "2026-12-17T12:47:53-05:00"
+
+summary:
+  total_tasks: 2
+  completed_tasks: 0
+  in_progress_tasks: 2
+  pending_tasks: 0
+  completion_percentage: 0.0
+
+tasks:
+  - task_id: "S7-T02"
+    description: "Run shared storage contract tests against memory and PostgreSQL, including concurrent code redemption and session revocation."
+    status: "in-progress"
+    implementation:
+      files_changed:
+        - file: "tests/storage-contract.test.ts"
+          changes:
+            - change_type: "added"
+              description: "Shared Store contract for memory and opt-in PostgreSQL in a temporary schema."
+        - file: "docs/README.md"
+          changes:
+            - change_type: "modified"
+              description: "Documented isolated PostgreSQL contract setup and benchmark invocation."
+        - file: "docs/IMPLEMENTATION_PLAN.md"
+          changes:
+            - change_type: "modified"
+              description: "Defined the opt-in PostgreSQL contract and performance validation procedure."
+        - file: "docs/IMPLEMENTATION_PROGRESS.md"
+          changes:
+            - change_type: "modified"
+              description: "Recorded local contract evidence and the PostgreSQL blocker."
+        - file: "docs/checkpoints/tasks-to-impl.yaml"
+          changes:
+            - change_type: "added"
+              description: "Recorded task traceability and partial completion status."
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test"
+        passed: 44
+        failed: 0
+        skipped: 1
+        failures: []
+      notes: "Memory contract passes; PostgreSQL contract is skipped until TEST_DATABASE_URL points to a disposable database."
+    upstream_trace:
+      plan_item: "13.3 Slice 7, S7-T02"
+      requirements: ["REQ-002"]
+      full_trace: "REQ-002 -> Slice 7 S7-T02 -> tests/storage-contract.test.ts -> memory contract passes; PostgreSQL remains unverified"
+  - task_id: "S7-T03"
+    description: "Add performance tests for authorization and token exchange and capture latency/error metrics."
+    status: "in-progress"
+    implementation:
+      files_changed:
+        - file: "scripts/benchmark-auth.ts"
+          changes:
+            - change_type: "added"
+              description: "Standalone bounded in-process authorization/callback/token-exchange benchmark."
+        - file: "package.json"
+          changes:
+            - change_type: "modified"
+              description: "Added npm run benchmark."
+        - file: "docs/PERFORMANCE_BASELINE.md"
+          changes:
+            - change_type: "added"
+              description: "Recorded local memory-backed latency and throughput with explicit limitations."
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm run benchmark"
+        passed: 100
+        failed: 0
+        skipped: 0
+        failures: []
+      notes: "100/100 flows passed at concurrency 4; 940.38 flows/second, p50 3.65 ms, p95 6.98 ms, p99 10.91 ms. PostgreSQL pool saturation and production capacity remain unmeasured."
+    upstream_trace:
+      plan_item: "13.3 Slice 7, S7-T03"
+      requirements: ["REQ-010"]
+      full_trace: "REQ-010 -> Slice 7 S7-T03 -> scripts/benchmark-auth.ts -> local baseline captured; PostgreSQL/staging baseline pending"
+
+pending_tasks: []
+untracked_changes: []
+
+traceability_chain:
+  - chain_id: "TRACE-S7-002"
+    requirement: "REQ-002"
+    plan_phase: "Slice 7"
+    plan_item: "S7-T02"
+    tasks: ["S7-T02"]
+    files:
+      - "tests/storage-contract.test.ts"
+    status: "partial"
+  - chain_id: "TRACE-S7-003"
+    requirement: "REQ-010"
+    plan_phase: "Slice 7"
+    plan_item: "S7-T03"
+    tasks: ["S7-T03"]
+    files:
+      - "scripts/benchmark-auth.ts"
+      - "docs/PERFORMANCE_BASELINE.md"
+    status: "partial"
+
+validation:
+  passed: false
+  errors: []
+  warnings:
+    - "PostgreSQL storage contract has not run because no disposable test database is configured."
+    - "Local memory benchmark does not establish PostgreSQL or production capacity."
+  blocking_issues:
+    - "S7-T02 requires a successful PostgreSQL contract run."
+    - "S7-T03 requires PostgreSQL performance and pool-saturation measurements."

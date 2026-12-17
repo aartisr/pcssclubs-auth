@@ -1,0 +1,166 @@
+# PCSS Clubs Central Authentication
+
+This project is a standalone authentication broker for the PCSS Clubs application family. It is intentionally independent from any individual club application and hosting provider.
+
+## Design goals
+
+- Delegate user authentication to the existing corporate OIDC provider.
+- Give each application a registered client and exact redirect URI allowlist.
+- Keep authentication centralized while keeping editor authorization local to each club application.
+- Use short-lived, one-time authorization codes instead of sharing browser cookies across subdomains.
+- Keep protocol, storage, and HTTP behavior independent from deployment adapters.
+- Run the same service as a Node process or container on Node-compatible hosting; use a thin platform adapter where a provider requires one.
+
+## Current scaffold
+
+The service includes a Hono HTTP layer, OIDC Authorization Code + PKCE flow, a storage interface, a development memory store, application metadata endpoints, and a typed environment contract.
+
+The memory store is deliberately development-only. Production must use a durable adapter before launch. The adapter boundary is in [`src/storage/store.ts`](../src/storage/store.ts).
+
+## Local start
+
+```bash
+cp .env.example .env.local
+# Fill in the upstream OIDC values and a 32-byte base64url secret.
+npm install
+npm run dev
+```
+
+For durable local development, set `AUTH_STORAGE=postgres`, `DATABASE_URL`, and `AUTH_SIGNING_PRIVATE_KEY` in `.env.local`, then apply the schema before starting the service. Configure the signing key as a PKCS#8 PEM RSA private key of at least 2048 bits; production deployments must use a stable key from a secret manager. Memory mode generates an ephemeral key for local flow development.
+
+```bash
+npm run db:migrate
+npm run dev
+```
+
+The migration command is safe to rerun. PostgreSQL mode verifies the database connection at startup and does not fall back to memory storage. Set `DATABASE_POOL_MAX` to tune the per-process pool (default: 10, maximum: 100). Keep `AUTH_STORAGE=memory` for local flow development only; it is rejected when `NODE_ENV=production`.
+
+The default memory adapter includes a local-only Robotics registration using the non-production secret `local-client-secret`. PostgreSQL registrations must be provisioned separately; never reuse that local fixture in a deployed environment.
+
+Provision PostgreSQL clients using exact callback/logout URLs. The generated secret is printed once and is not recoverable:
+
+```bash
+npm run client:provision -- --client-id robotics --display-name "Robotics" \
+  --redirect-uri https://pcssii.robotics.pcssclubs.org/api/auth/callback \
+  --logout-uri https://pcssii.robotics.pcssclubs.org/
+```
+
+Rotate one client at a time; the previous secret remains valid for one hour by default (set `--overlap-seconds 0` for immediate rotation):
+
+```bash
+npm run client:rotate -- --client-id robotics --overlap-seconds 3600
+```
+
+Disable or re-enable a registered client without deleting its registration:
+
+```bash
+npm run client:disable -- --client-id robotics
+npm run client:enable -- --client-id robotics
+```
+
+The broker exposes OIDC discovery, a public JWKS, signed RS256 ID/access tokens, and a scope-filtered userinfo endpoint. Upstream ID-token signatures, issuer, audience, nonce, and callback state are validated against the discovered provider metadata and JWKS. HTTPS origins default to a host-only `__Host-` session cookie. Set `AUTH_SIGNING_PRIVATE_KEY` to a stable key for any durable deployment; previous keys can be kept temporarily in `AUTH_SIGNING_PREVIOUS_PRIVATE_KEYS` as a JSON array during rotation. The generated development key is intentionally ephemeral and is never published as production configuration.
+
+Set `AUTH_ADMIN_ACTOR` to the operator or deployment identity before client administration commands to make audit records attributable. The default is `deployment-cli`.
+
+Health check:
+
+```text
+http://localhost:4000/health
+```
+
+Use `/health/live` for liveness and `/health/ready` for readiness. Readiness checks the configured storage adapter. Operational limits and cleanup behavior are documented in [OPERATIONS.md](./OPERATIONS.md).
+
+### Tests and local performance diagnostics
+
+Run the unit/integration suite and source/test typecheck with:
+
+```bash
+npm test
+npm run typecheck
+```
+
+The shared storage contract always runs against `MemoryStore`. To run it against PostgreSQL, set `TEST_DATABASE_URL` to a disposable database; the contract creates a uniquely named temporary schema, applies the checked-in migrations, and drops that schema after the test. Do not point it at production:
+
+```bash
+TEST_DATABASE_URL="$AUTH_TEST_DATABASE_URL" npm test
+```
+
+Populate `AUTH_TEST_DATABASE_URL` through your local secret manager or approved environment injection; do not put database credentials directly in shell history.
+
+Run a local end-to-end authorization/token benchmark with `npm run benchmark`. It uses memory storage and an in-process upstream-provider stub, so it is useful for repeatable code-path diagnostics but does not measure PostgreSQL, network latency, or production capacity. Tune `AUTH_BENCHMARK_ITERATIONS` (1–5000) and `AUTH_BENCHMARK_CONCURRENCY` (1–64) only when comparing like-for-like runs.
+
+## Hosting and runtime adapters
+
+The broker core is the Hono Fetch application composed by `src/service.ts`. It owns OIDC, sessions, tokens, health, and storage behavior; it does not depend on a hosting provider. Deployment-specific request handling is kept at the edge:
+
+| Runtime | Entry point | Client address | Cleanup |
+|---|---|---|---|
+| Node.js host or container | `src/node-server.ts` / `npm start` | TCP peer; configure proxy-level rate limits when behind an ingress | In-process bounded cleanup |
+| Vercel Functions | `src/index.ts` | Vercel-managed client IP | Vercel Cron or an external scheduler |
+| Other Node-compatible cloud | `npm start` or the container image; use a provider adapter only if required | Platform-provided trusted peer metadata or ingress-level rate limiting | In-process cleanup or authenticated external scheduler |
+
+This keeps deployment choice out of protocol and storage code. Node-compatible hosts can run the standard Node server or container without a Vercel account, SDK, or configuration. The optional Vercel adapter is only for Vercel's request-IP and function integration. Runtimes without Node.js APIs are not supported by the current PostgreSQL/crypto stack.
+
+### Node.js host
+
+Build and run with a Node.js 22+ runtime:
+
+```bash
+npm ci
+npm run build
+npm start
+```
+
+Set `PORT` if the host assigns a port dynamically. The server binds to `0.0.0.0`, handles `SIGTERM`/`SIGINT`, and exposes `/health/live` and `/health/ready` for platform probes.
+
+### Container
+
+The included [Dockerfile](../Dockerfile) builds a production image with development dependencies omitted and runs as the unprivileged `node` user:
+
+```bash
+docker build \
+  --secret id=npmrc,src=.npmrc \
+  --secret id=npmrc-user,src="$HOME/.npmrc" \
+  -t pcssclubs-auth .
+docker run --rm -p 4000:4000 \
+  -e NODE_ENV=production \
+  -e PORT=4000 \
+  -e AUTH_ORIGIN=https://auth.example.org \
+  -e AUTH_STORAGE=postgres \
+  -e DATABASE_URL \
+  -e UPSTREAM_OIDC_ISSUER \
+  -e UPSTREAM_OIDC_CLIENT_ID \
+  -e UPSTREAM_OIDC_CLIENT_SECRET \
+  -e AUTH_SESSION_SECRET \
+  -e AUTH_SIGNING_PRIVATE_KEY \
+  pcssclubs-auth
+```
+
+  The build reads the project registry configuration and npm credentials only from BuildKit secret mounts; `.npmrc` is excluded from the build context and neither file is copied into the image. Configure both secrets in CI for the corporate npm registry, build once, then deploy the resulting image to any compatible container host. Do not pass npm credentials as build arguments or bake them into the image.
+
+  Supply application secrets through the hosting platform's secret manager rather than a checked-in file. The image includes migrations; run `node dist/storage/postgres/migrate.js` as a one-off release job before deploying an application version that requires a new migration. Configure the platform's readiness probe to `/health/ready` and liveness probe to `/health/live`.
+
+For managed Node hosting without containers, use the same build and `npm start` commands. Provide the required environment variables, a durable PostgreSQL URL, and platform-specific health probes. Behind a reverse proxy, do not trust arbitrary forwarded headers; configure ingress-level client-IP/rate-limit handling.
+
+### Vercel (optional adapter)
+
+The optional Hono adapter is exported from [`src/index.ts`](../src/index.ts) ([Vercel's Hono guide](https://vercel.com/docs/frameworks/backend/hono)). Service construction is cached per warm function instance; PostgreSQL and the signing key remain external durable dependencies. This adapter does not replace or alter the Node/container entry point.
+
+You can start development without PostgreSQL: use `AUTH_STORAGE=memory` with `NODE_ENV=development`, then run `npm run dev` or (when using Vercel locally) `vercel dev`. Memory storage is process-local and includes a non-production Robotics client fixture; never expose it as a deployed environment. Interactive sign-in still requires a reachable upstream OIDC provider; automated integration tests use an isolated test issuer.
+
+A real Vercel deployment must set `AUTH_STORAGE=postgres` and use a durable PostgreSQL service, preferably its connection pooler. Start with `DATABASE_POOL_MAX=1` per function instance and adjust only after measuring database connection capacity and request latency.
+
+Before deploying, configure Vercel environment variables for `AUTH_ORIGIN` (the stable public broker URL), `UPSTREAM_OIDC_ISSUER`, `UPSTREAM_OIDC_CLIENT_ID`, `UPSTREAM_OIDC_CLIENT_SECRET`, `AUTH_SESSION_SECRET`, `AUTH_STORAGE=postgres`, `DATABASE_URL`, and a stable `AUTH_SIGNING_PRIVATE_KEY`. Set `CRON_SECRET` to a random base64url secret of at least 32 characters so the scheduled cleanup endpoint can authenticate. Keep secret values in Vercel's encrypted environment-variable settings; never put them in source or `vercel.json`.
+
+For Vercel, apply database migrations before the first deployment and after releases that add migrations:
+
+```bash
+vercel link
+vercel env pull .env.local
+npm run db:migrate
+vercel dev
+```
+
+Use an isolated Preview database and provider credentials for preview deployments. Verify `/health/ready`, the OIDC discovery document, and a complete login/token flow before promoting to Production. Be aware that Vercel's first deployment may target Production; configure production variables and the production database deliberately before deploying. The Vercel Cron configuration runs bounded expired-record cleanup daily; if the selected Vercel plan does not support the configured schedule, use an external scheduler to call `GET /internal/cleanup` with `Authorization: Bearer $CRON_SECRET`.
+
+Vercel replaces `x-real-ip` with its client IP value; the Vercel adapter uses that trusted platform header for rate limits. The Node adapter instead uses the TCP peer address. Do not copy arbitrary forwarding headers into either resolver.

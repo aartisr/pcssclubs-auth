@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import test from 'node:test';
+import app from '../src/index.js';
+
+test('Vercel entrypoint serves the shared Hono app with development memory storage', async () => {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const environment = {
+    NODE_ENV: process.env.NODE_ENV,
+    AUTH_ORIGIN: process.env.AUTH_ORIGIN,
+    UPSTREAM_OIDC_ISSUER: process.env.UPSTREAM_OIDC_ISSUER,
+    UPSTREAM_OIDC_CLIENT_ID: process.env.UPSTREAM_OIDC_CLIENT_ID,
+    UPSTREAM_OIDC_CLIENT_SECRET: process.env.UPSTREAM_OIDC_CLIENT_SECRET,
+    AUTH_SESSION_SECRET: process.env.AUTH_SESSION_SECRET,
+    AUTH_SIGNING_PRIVATE_KEY: process.env.AUTH_SIGNING_PRIVATE_KEY,
+    AUTH_STORAGE: process.env.AUTH_STORAGE
+  };
+  Object.assign(process.env, {
+    NODE_ENV: 'development',
+    AUTH_ORIGIN: 'https://auth.example.test',
+    UPSTREAM_OIDC_ISSUER: 'https://identity.example.test',
+    UPSTREAM_OIDC_CLIENT_ID: 'test-broker',
+    UPSTREAM_OIDC_CLIENT_SECRET: 'test-upstream-secret',
+    AUTH_SESSION_SECRET: randomBytes(32).toString('base64url'),
+    AUTH_SIGNING_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
+    AUTH_STORAGE: 'memory'
+  });
+
+  try {
+    const response = await app.request('/authorize', {
+      headers: { 'x-real-ip': '192.0.2.10' }
+    });
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), { error: 'invalid_client_or_redirect_uri' });
+  } finally {
+    for (const [key, value] of Object.entries(environment)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
