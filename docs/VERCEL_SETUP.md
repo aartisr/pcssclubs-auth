@@ -77,7 +77,7 @@ Confirm the exact web client that Production will use and register **`https://au
 
 Provision a dedicated PostgreSQL database for the broker, with backups and a tested restore path. Vercel no longer provisions new first-party Vercel Postgres databases; its Marketplace offers providers such as Neon, Supabase, and Aurora. Choose a provider and create **separate Production and Preview databases**. The application uses `pg`. For Neon, use the pooled URL as runtime `DATABASE_URL` and the direct URL of the same branch/database as `DATABASE_DIRECT_URL` for migrations. Set `DATABASE_POOL_MAX=1` initially per function instance and increase only after measuring provider connection limits and latency. Set the chosen Production URL as `DATABASE_URL` in Vercel's **Production** environment, and a distinct Preview URL in Preview. Do not point local tests or Preview at Production. See [local Neon verification](NEON_LOCAL_SETUP.md) before configuring Vercel.
 
-Run `npm run db:migrate` against the correct database **before** the first app deployment and after releases that add migrations. For Production, first take a provider-managed consistent backup and verify the restore procedure. Migration history is append-only; do not edit an applied migration file. The migration command reads `DATABASE_DIRECT_URL` when available and validates it against `DATABASE_URL`; it refuses a pooled Neon URL for migrations. For other PostgreSQL providers, it can fall back to `DATABASE_URL`. If pulling Vercel variables, use a temporary ignored file and inspect which environment was pulled before running migrations; do not overwrite this checkout's development `.env.local` with Production secrets by accident.
+The checked-in `vercel.json` Build Command checks dependency sources, runs `npm run db:migrate`, then verifies Neon connections and schema. It compiles the migration runner and applies all five schema migrations **during every Vercel build, before deployment**. The migrations use a PostgreSQL transaction and advisory lock and skip versions already recorded in `schema_migrations`. The post-migration verifier checks direct and pooled TLS connections, the database identity, all required migration versions, and readiness. A missing URL, unreachable database, failed migration, or missing schema fails the build. Configure the correct database variables **before the first deployment**. For Production, first take a provider-managed consistent backup and verify the restore procedure. Migration history is append-only; do not edit an applied migration file. The migration command reads `DATABASE_DIRECT_URL` when available and validates it against `DATABASE_URL`; it refuses a pooled Neon URL for migrations. This Vercel Build Command targets Neon specifically; for another PostgreSQL provider, replace the Neon verifier. If pulling Vercel variables, use a temporary ignored file and inspect which environment was pulled before running migrations; do not overwrite this checkout's development `.env.local` with Production secrets by accident.
 
 ### Signing and cron secrets
 
@@ -85,8 +85,8 @@ Generate a stable PKCS#8 RSA private key of at least 2048 bits and store it in V
 
 ## C. Configure the Vercel project
 
-1. Install and authenticate the official Vercel CLI, or use the Vercel dashboard. Link **this** repository to a dedicated project. Set its root directory to this repo's root, framework to Hono, and Node runtime to 22.x. The checked-in `src/index.ts` is the Hono Vercel entrypoint, and `vercel.json` declares Hono and a daily cleanup route. The Node server in `src/node-server.ts` is for `npm run dev` or non-Vercel hosting.
-   Use Vercel's default npm install command. The tracked package files reference only `registry.npmjs.org`. Do not configure an Artifactory `NPM_RC`, `NPM_CONFIG_REGISTRY`, or custom install command in the Vercel project.
+1. Install and authenticate the official Vercel CLI, or use the Vercel dashboard. Link **this** repository to a dedicated project. Set its root directory to this repo's root, framework to Hono, and Node runtime to 22.x. The checked-in `src/index.ts` is the Hono Vercel entrypoint, and `vercel.json` declares Hono, the migration Build Command, and a daily cleanup route. The Node server in `src/node-server.ts` is for `npm run dev` or non-Vercel hosting.
+   Use Vercel's default npm install command and leave the dashboard Build Command override off so `vercel.json` controls it. The tracked package files reference only `registry.npmjs.org`. Do not configure an Artifactory `NPM_RC`, `NPM_CONFIG_REGISTRY`, or custom install command in the Vercel project.
 2. Add `auth.pcssclubs.org` as the Production domain for the broker project. Point the DNS records where Vercel instructs; confirm its certificate is valid and that the domain resolves to **this project**, not to the portal or Robotics project. Keep `AUTH_ORIGIN` exactly `https://auth.pcssclubs.org` without a trailing path.
 3. Set the following environment variables in the Vercel **Production** environment. Mark credentials and keys as sensitive/encrypted in the dashboard. Do not enter placeholder values.
 
@@ -113,7 +113,21 @@ Generate a stable PKCS#8 RSA private key of at least 2048 bits and store it in V
    The optional [Club Login Lab](CLUB_LOGIN_LAB.md) stays hidden until `AUTH_LAB_ACCESS_KEY` is configured. Its full simulation also needs a separately provisioned `auth-lab` client and `AUTH_LAB_CLIENT_SECRET`; do not reuse a portal or Robotics client secret.
 
 4. Configure Preview separately: a Preview broker origin that exactly matches a stable Preview host, its own Google web client/callback, Preview PostgreSQL, session secret, signing key, and cron secret. Arbitrary Vercel preview URLs cannot all share one exact OIDC callback. Leave interactive Preview login disabled until a stable Preview domain and client registration exist. Vercel's checked-in `crons` entry runs for Production; test cleanup manually in Preview if needed.
-5. Build and deploy a Preview, inspect deployment logs, then deploy Production once dependencies and migrations are ready. A missing/invalid setting or unavailable database should fail readiness rather than silently falling back to memory. Vercel Cron calls `/internal/cleanup` daily at `03:17 UTC` with `Authorization: Bearer $CRON_SECRET`; ensure the Production secret is present and check the scheduled invocation. Cron Jobs remain supported, though Vercel labels them a legacy feature for new scheduled work.
+5. Build and deploy a Preview, inspect build logs for `Applied database migration 001_initial` through `005_operational_limits` (or `already applied` on a repeat build) and `Broker schema: all required migrations and nine tables are present`, then deploy Production with its separate database. Confirm `/health/ready` returns 200 after each deployment. A missing/invalid setting or unavailable database fails the build or readiness rather than silently falling back to memory. Vercel Cron calls `/internal/cleanup` daily at `03:17 UTC` with `Authorization: Bearer $CRON_SECRET`; ensure the Production secret is present and check the scheduled invocation. Cron Jobs remain supported, though Vercel labels them a legacy feature for new scheduled work.
+
+   To inspect the actual Neon schema in the matching branch's SQL Editor, run:
+
+   ```sql
+   SELECT version FROM schema_migrations ORDER BY version;
+   SELECT tablename FROM pg_tables
+   WHERE schemaname = 'public'
+     AND tablename IN ('applications', 'users', 'authorization_codes', 'sessions',
+       'authorization_flows', 'client_secrets', 'audit_events', 'rate_limit_windows',
+       'schema_migrations')
+   ORDER BY tablename;
+   ```
+
+   Expect five migration versions and nine tables. Do not test the Preview deployment against the Production Neon branch.
 
 No Vercel CLI is installed or linked in this checkout, and production project settings have not been verified here. Project creation, DNS, variables, database provisioning, migration, and deployment still require Vercel access.
 

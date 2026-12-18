@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "hono",
+  "buildCommand": "npm run check:dependency-sources && npm run db:migrate && node scripts/verify-neon.mjs",
   "crons": [
     {
       "path": "/internal/cleanup",

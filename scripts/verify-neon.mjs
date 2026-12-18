@@ -40,7 +40,20 @@ async function main() {
   try {
     await store.initialize();
     await store.checkHealth();
-    console.log('Broker schema: all required migrations are applied; readiness query passed.');
+    const expectedTables = [
+      'applications', 'users', 'authorization_codes', 'sessions',
+      'authorization_flows', 'client_secrets', 'audit_events',
+      'rate_limit_windows', 'schema_migrations'
+    ];
+    const tables = await pool.query(
+      `SELECT table_name FROM information_schema.tables
+       WHERE table_schema = 'public' AND table_name = ANY($1::text[])`,
+      [expectedTables]
+    );
+    const found = new Set(tables.rows.map(row => row.table_name));
+    const missing = expectedTables.filter(name => !found.has(name));
+    if (missing.length) throw new Error(`Broker schema is missing tables: ${missing.join(', ')}`);
+    console.log('Broker schema: all required migrations and nine tables are present; readiness query passed.');
   } finally {
     await store.close();
   }
