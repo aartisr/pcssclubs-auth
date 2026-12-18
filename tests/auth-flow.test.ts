@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { importJWK, jwtVerify } from 'jose';
-import { createApp } from '../src/app.js';
+import { createApp } from '../src/broker-app.js';
 import { readConfig } from '../src/config.js';
 import { type UpstreamOidc } from '../src/oidc/upstream.js';
 import { hashToken, pkceS256Challenge } from '../src/storage/crypto.js';

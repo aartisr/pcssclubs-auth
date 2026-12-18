@@ -271,7 +271,7 @@ See [docs/OPERATIONS.md](docs/OPERATIONS.md) for cleanup behavior, rate limits, 
 ## Project structure
 
     src/
-    ├── app.ts                     Hono routes and protocol behavior
+    ├── broker-app.ts              Hono routes and protocol behavior
     ├── config.ts                  Environment validation
     ├── node-server.ts             Standard Node.js entrypoint
     ├── service.ts                 Composition root and lifecycle ownership

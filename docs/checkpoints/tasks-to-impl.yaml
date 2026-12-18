@@ -96,7 +96,7 @@ tasks:
           changes:
             - change_type: "modified"
               description: "Explicit environment loading and parsed NODE_ENV."
-        - file: "src/app.ts"
+        - file: "src/broker-app.ts"
           changes:
             - change_type: "modified"
               description: "Single exported client-address resolver type shared by the factory."

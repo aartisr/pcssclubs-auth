@@ -1,6 +1,6 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { performance } from 'node:perf_hooks';
-import { createApp } from '../src/app.js';
+import { createApp } from '../src/broker-app.js';
 import { readConfig } from '../src/config.js';
 import type { UpstreamOidc } from '../src/oidc/upstream.js';
 import { MemoryStore } from '../src/storage/memory-store.js';

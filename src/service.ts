@@ -1,5 +1,5 @@
 import type { Hono } from 'hono';
-import { createApp } from './app.js';
+import { createApp } from './broker-app.js';
 import type { ClientAddressResolver } from './http/client-address.js';
 import type { AuthConfig } from './config.js';
 import { createUpstreamOidc, type UpstreamOidc } from './oidc/upstream.js';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import test from 'node:test';
-import { createApp } from '../src/app.js';
+import { createApp } from '../src/broker-app.js';
 import { readConfig } from '../src/config.js';
 import { MemoryStore } from '../src/storage/memory-store.js';
 import { createTokenService } from '../src/tokens/token-service.js';

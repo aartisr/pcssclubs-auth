@@ -3,7 +3,7 @@ import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { exportJWK, generateKeyPair, importJWK, SignJWT, jwtVerify } from 'jose';
 import type { CustomFetch } from 'openid-client';
-import { createApp } from '../src/app.js';
+import { createApp } from '../src/broker-app.js';
 import { readConfig } from '../src/config.js';
 import { createUpstreamOidc } from '../src/oidc/upstream.js';
 import { MemoryStore } from '../src/storage/memory-store.js';

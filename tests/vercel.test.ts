@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import test from 'node:test';
 import app from '../src/index.js';
+
+test('Vercel has one unambiguous Hono entrypoint', () => {
+  const supported = ['app.ts', 'index.ts', 'server.ts', 'src/app.ts', 'src/index.ts', 'src/server.ts'];
+  const root = new URL('../', import.meta.url);
+  const found = supported.filter(path => existsSync(new URL(path, root)));
+  assert.deepEqual(found, ['src/index.ts']);
+  assert.equal(typeof app.fetch, 'function');
+});
 
 test('Vercel entrypoint serves the shared Hono app with development memory storage', async () => {
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
