@@ -12,6 +12,7 @@
     "client:rotate": "npm run build && node dist/clients/provision.js rotate",
     "db:migrate": "npm run build && node dist/storage/postgres/migrate.js",
     "neon:verify": "npm run build && node scripts/verify-neon.mjs",
+    "neon:check-connection": "npm run build && node scripts/verify-neon.mjs --connection-only",
     "start": "node dist/node-server.js",
     "benchmark": "tsx scripts/benchmark-auth.ts",
     "test": "tsx --test tests/*.test.ts",

@@ -36,12 +36,13 @@ From this repository root:
 
 ```sh
 npm ci
+npm run neon:check-connection
 npm run db:migrate
 npm run neon:verify
 node --env-file=.env.local --import tsx --test tests/storage-contract.test.ts
 ```
 
-`db:migrate` applies the five ordered migrations through the **direct** URL. Run it a second time to verify it reports them as already applied. `neon:verify` connects through both URLs, checks TLS and the database name, then verifies the broker's required migrations and readiness query. It prints no connection strings or passwords. The storage contract creates a uniquely named schema in the **test branch**, exercises client credentials, flows, one-time codes, users, sessions, rate limits, and cleanup, then drops that schema. It should report no skipped PostgreSQL test.
+`neon:check-connection` checks both URLs, TLS, and the database name without changing the database. Run migrations only after it succeeds. `db:migrate` applies the five ordered migrations through the **direct** URL. Run it a second time to verify it reports them as already applied. `neon:verify` repeats the connection checks, then verifies the broker's required migrations and readiness query. Neither check prints connection strings or passwords. The storage contract creates a uniquely named schema in the **test branch**, exercises client credentials, flows, one-time codes, users, sessions, rate limits, and cleanup, then drops that schema. It should report no skipped PostgreSQL test.
 
 Start the local broker with `npm run dev`. In another terminal, check `curl -fsS http://localhost:4000/health/ready`. A successful response confirms the running process can use the migrated Neon branch. The Club Login Lab at `http://localhost:4000/lab` can then test the broker's Google path; production club registrations do not appear automatically in a fresh development database.
 
@@ -58,6 +59,7 @@ Do not copy development branch data, local test secrets, or the local signing ke
 | `DATABASE_DIRECT_URL` required | You used a pooled Neon URL for migrations; copy the direct URL from **Connect** with pooling off. |
 | URLs target different branch/database | Select the same branch and database in both development Connect dialogs. |
 | Authentication or connection timeout | Confirm the copied role/password, Neon branch state, network access, and TLS parameters. |
+| TCP connects but PostgreSQL SSL negotiation times out | Check whether a VPN, firewall, or network proxy permits outbound PostgreSQL protocol on port 5432. Retry from a permitted network before running migrations. |
 | Schema is not migrated | Run `npm run db:migrate` against the development direct URL, then rerun `npm run neon:verify`. |
 | PostgreSQL contract skipped | `TEST_DATABASE_URL` was not loaded. Put the direct test URL in `.env.local` and use the `node --env-file=.env.local` command above. |
 | Contract cannot create schema | Give the test-branch role `CREATE` permission on the test database; do not increase privileges on Production to fix a local test. |

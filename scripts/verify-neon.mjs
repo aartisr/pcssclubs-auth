@@ -2,20 +2,6 @@ import { Pool } from 'pg';
 import { loadEnvironment, readConfig, readMigrationDatabaseUrl } from '../dist/config.js';
 import { PostgresStore } from '../dist/storage/postgres/store.js';
 
-loadEnvironment();
-
-const config = readConfig();
-if (config.AUTH_STORAGE !== 'postgres') throw new Error('Set AUTH_STORAGE=postgres before verifying Neon.');
-
-const runtimeUrl = new URL(config.DATABASE_URL);
-const directUrl = new URL(readMigrationDatabaseUrl());
-if (!runtimeUrl.hostname.endsWith('.neon.tech') || !runtimeUrl.hostname.includes('-pooler.')) {
-  throw new Error('DATABASE_URL must be the pooled URL of a Neon development branch.');
-}
-if (!directUrl.hostname.endsWith('.neon.tech') || directUrl.hostname.includes('-pooler.')) {
-  throw new Error('DATABASE_DIRECT_URL must be the direct URL of that Neon branch.');
-}
-
 async function probe(label, connectionString) {
   const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 10_000 });
   try {
@@ -30,16 +16,43 @@ async function probe(label, connectionString) {
   }
 }
 
-const directDatabase = await probe('Direct migration connection', directUrl.href);
-const runtimeDatabase = await probe('Pooled runtime connection', runtimeUrl.href);
-if (directDatabase !== runtimeDatabase) throw new Error('Direct and pooled URLs selected different databases.');
+async function main() {
+  loadEnvironment();
+  const config = readConfig();
+  if (config.AUTH_STORAGE !== 'postgres') throw new Error('Set AUTH_STORAGE=postgres before verifying Neon.');
 
-const pool = new Pool({ connectionString: runtimeUrl.href, max: 1, connectionTimeoutMillis: 10_000 });
-const store = new PostgresStore(pool);
+  const runtimeUrl = new URL(config.DATABASE_URL);
+  const directUrl = new URL(readMigrationDatabaseUrl());
+  if (!runtimeUrl.hostname.endsWith('.neon.tech') || !runtimeUrl.hostname.includes('-pooler.')) {
+    throw new Error('DATABASE_URL must be the pooled URL of a Neon development branch.');
+  }
+  if (!directUrl.hostname.endsWith('.neon.tech') || directUrl.hostname.includes('-pooler.')) {
+    throw new Error('DATABASE_DIRECT_URL must be the direct URL of that Neon branch.');
+  }
+
+  const directDatabase = await probe('Direct migration connection', directUrl.href);
+  const runtimeDatabase = await probe('Pooled runtime connection', runtimeUrl.href);
+  if (directDatabase !== runtimeDatabase) throw new Error('Direct and pooled URLs selected different databases.');
+  if (process.argv.includes('--connection-only')) return;
+
+  const pool = new Pool({ connectionString: runtimeUrl.href, max: 1, connectionTimeoutMillis: 10_000 });
+  const store = new PostgresStore(pool);
+  try {
+    await store.initialize();
+    await store.checkHealth();
+    console.log('Broker schema: all required migrations are applied; readiness query passed.');
+  } finally {
+    await store.close();
+  }
+}
+
 try {
-  await store.initialize();
-  await store.checkHealth();
-  console.log('Broker schema: all required migrations are applied; readiness query passed.');
-} finally {
-  await store.close();
+  await main();
+} catch (error) {
+  const code = error && typeof error === 'object' && 'code' in error ? ` (${error.code})` : '';
+  const timedOut = error instanceof Error && /timeout/i.test(error.message);
+  console.error(timedOut
+    ? `Neon verification failed${code}: connection timed out. Check outbound PostgreSQL traffic on port 5432 or try another network.`
+    : `Neon verification failed${code}: ${error instanceof Error ? error.message : 'unknown error'}`);
+  process.exitCode = 1;
 }
