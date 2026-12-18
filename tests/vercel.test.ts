@@ -27,6 +27,18 @@ test('Vercel entrypoint serves the shared Hono app with development memory stora
   });
 
   try {
+    process.env.AUTH_SIGNING_PRIVATE_KEY = 'invalid-test-key';
+    const failedStartup = await app.request('/health/ready');
+    assert.equal(failedStartup.status, 500);
+    assert.deepEqual(await failedStartup.json(), { error: 'server_error' });
+
+    process.env.AUTH_SIGNING_PRIVATE_KEY = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+    const [health, discovery] = await Promise.all([
+      app.request('/health/ready'),
+      app.request('/.well-known/openid-configuration')
+    ]);
+    assert.equal(health.status, 200);
+    assert.equal((await discovery.json()).issuer, 'https://auth.example.test');
     const response = await app.request('/authorize', {
       headers: { 'x-real-ip': '192.0.2.10' }
     });

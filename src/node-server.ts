@@ -1,16 +1,21 @@
 import { serve } from '@hono/node-server';
 import { getConnInfo } from '@hono/node-server/conninfo';
-import { getService } from './service.js';
+import { loadEnvironment, readConfig } from './config.js';
+import { createService } from './service.js';
 
 async function start() {
+  loadEnvironment();
   const port = Number(process.env.PORT ?? 4000);
   if (!Number.isInteger(port) || port < 1 || port > 65_535) {
     throw new Error('PORT must be an integer between 1 and 65535.');
   }
-  const service = await getService(context => {
-    const address = getConnInfo(context).remote.address;
-    if (!address) throw new Error('Unable to determine the connected client address.');
-    return address;
+  const service = await createService({
+    config: readConfig(),
+    resolveClientAddress: context => {
+      const address = getConnInfo(context).remote.address;
+      if (!address) throw new Error('Unable to determine the connected client address.');
+      return address;
+    }
   });
   const { app, store } = service;
   let server: ReturnType<typeof serve>;
@@ -21,7 +26,7 @@ async function start() {
     );
   } catch (error) {
     try {
-      await store.close();
+      await service.close();
     } catch (closeError) {
       throw new AggregateError([error, closeError], 'HTTP startup failed and storage cleanup also failed.');
     }
@@ -69,7 +74,7 @@ async function start() {
       }
       try {
         await cleanupInProgress;
-        await store.close();
+        await service.close();
       } catch (closeError) {
         console.error(JSON.stringify({
           level: 'error',

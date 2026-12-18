@@ -23,6 +23,7 @@ function deleteExpiredEntries<T extends { expiresAt: number }>(
 export class MemoryStore implements Store {
   private clients = new Map<string, Client>();
   private users = new Map<string, User>();
+  private userIdsByIdentity = new Map<string, string>();
   private flows = new Map<string, AuthorizationFlow>();
   private codes = new Map<string, AuthorizationCode>();
   private sessions = new Map<string, Session>();
@@ -89,10 +90,10 @@ export class MemoryStore implements Store {
   async getClient(id: string) {
     const client = this.clients.get(id);
     if (!client) return null;
-    return {
+    return structuredClone({
       ...client,
       clientSecrets: client.clientSecrets.filter(secret => secret.expiresAt === undefined || secret.expiresAt > Date.now())
-    };
+    });
   }
 
   async createClient(client: NewClient, actor: string) {
@@ -101,8 +102,8 @@ export class MemoryStore implements Store {
       clientId: client.clientId,
       displayName: client.displayName,
       clientSecrets: [{ hash: client.clientSecretHash }],
-      redirectUris: client.redirectUris,
-      logoutUris: client.logoutUris,
+      redirectUris: [...client.redirectUris],
+      logoutUris: [...client.logoutUris],
       enabled: client.enabled
     });
     this.auditEvents.push({ action: 'client.created', actor, clientId: client.clientId });
@@ -131,33 +132,39 @@ export class MemoryStore implements Store {
   }
 
   async getUser(issuer: string, subject: string) {
-    return [...this.users.values()].find(user => user.issuer === issuer && user.subject === subject) ?? null;
+    const id = this.userIdsByIdentity.get(JSON.stringify([issuer, subject]));
+    const user = id ? this.users.get(id) : undefined;
+    return user ? { ...user } : null;
   }
 
   async getUserById(id: string) {
-    return this.users.get(id) ?? null;
+    const user = this.users.get(id);
+    return user ? { ...user } : null;
   }
 
   async putFlow(flow: AuthorizationFlow) {
-    this.flows.set(flow.stateHash, flow);
+    this.flows.set(flow.stateHash, structuredClone(flow));
   }
 
   async consumeFlow(stateHash: string) {
     const flow = this.flows.get(stateHash);
     if (!flow || flow.expiresAt <= Date.now()) return null;
     this.flows.delete(stateHash);
-    return flow;
+    return structuredClone(flow);
   }
 
   async upsertUser(input: Omit<User, 'id'>) {
-    const current = await this.getUser(input.issuer, input.subject);
+    const identity = JSON.stringify([input.issuer, input.subject]);
+    const currentId = this.userIdsByIdentity.get(identity);
+    const current = currentId ? this.users.get(currentId) : undefined;
     const user = { id: current?.id ?? newToken(), ...input, disabled: current?.disabled ?? input.disabled };
     this.users.set(user.id, user);
-    return user;
+    this.userIdsByIdentity.set(identity, user.id);
+    return { ...user };
   }
 
   async putCode(code: AuthorizationCode) {
-    this.codes.set(code.hash, code);
+    this.codes.set(code.hash, structuredClone(code));
   }
 
   async consumeCode(hash: string, clientId: string, redirectUri: string, codeChallenge: string) {
@@ -165,16 +172,16 @@ export class MemoryStore implements Store {
     if (!code || code.usedAt || code.expiresAt <= Date.now()
       || code.clientId !== clientId || code.redirectUri !== redirectUri || code.codeChallenge !== codeChallenge) return null;
     code.usedAt = Date.now();
-    return code;
+    return structuredClone(code);
   }
 
   async putSession(session: Session) {
-    this.sessions.set(session.hash, session);
+    this.sessions.set(session.hash, { ...session });
   }
 
   async getSession(hash: string) {
     const session = this.sessions.get(hash);
-    return session && !session.revokedAt && session.expiresAt > Date.now() ? session : null;
+    return session && !session.revokedAt && session.expiresAt > Date.now() ? { ...session } : null;
   }
 
   async revokeSession(hash: string) {

@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
+import { promisify } from 'node:util';
 import { readConfig } from '../src/config.js';
 import { createStore } from '../src/storage/create-store.js';
+import { createTokenService } from '../src/tokens/token-service.js';
 import {
   hashRateLimitKey,
   hashToken,
@@ -43,19 +49,49 @@ test('configuration rejects weak session secrets, insecure public origins, and P
   );
 });
 
-test('memory storage is limited to non-production and PostgreSQL stores initialize without implicit connection', async () => {
-  const memoryConfig = readConfig(validEnvironment());
-  assert.throws(() => createStore(memoryConfig, 'production'), /not permitted/);
-  const developmentStore = createStore(memoryConfig, 'development');
+test('development memory initializes and PostgreSQL construction does not implicitly connect', async () => {
+  const memoryConfig = readConfig(validEnvironment({ NODE_ENV: 'development' }));
+  const developmentStore = createStore(memoryConfig);
   await developmentStore.initialize();
   await developmentStore.close();
 
   const postgresConfig = readConfig(validEnvironment({
     AUTH_STORAGE: 'postgres',
-    DATABASE_URL: 'postgres://user:password@localhost:5432/auth'
+    DATABASE_URL: 'postgres://user:password@localhost:5432/auth',
+    NODE_ENV: 'production'
   }));
-  const postgresStore = createStore(postgresConfig, 'production');
+  const postgresStore = createStore(postgresConfig);
   await postgresStore.close();
+});
+
+test('explicit production configuration enforces storage and signing requirements without ambient NODE_ENV', async () => {
+  const config = readConfig(validEnvironment({ NODE_ENV: 'production' }));
+  assert.throws(() => createStore(config), /not permitted/);
+  await assert.rejects(() => createTokenService(config), /AUTH_SIGNING_PRIVATE_KEY is required/);
+});
+
+test('configuration imports do not load environment files; explicit loading preserves precedence', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'auth-config-import-'));
+  try {
+    await writeFile(join(directory, '.env'), 'AUTH_CONFIG_TEST_IMPORT=base\nAUTH_CONFIG_TEST_EXISTING=base\n');
+    await writeFile(join(directory, '.env.local'), 'AUTH_CONFIG_TEST_IMPORT=local\nAUTH_CONFIG_TEST_EXISTING=local\n');
+    const environment: NodeJS.ProcessEnv = { ...process.env, AUTH_CONFIG_TEST_EXISTING: 'inherited' };
+    delete environment.AUTH_CONFIG_TEST_IMPORT;
+    await promisify(execFile)(process.execPath, [
+      '--import', import.meta.resolve('tsx'),
+      '--input-type=module',
+      '--eval', `
+        import assert from 'node:assert/strict';
+        const config = await import(${JSON.stringify(new URL('../src/config.ts', import.meta.url).href)});
+        assert.equal(process.env.AUTH_CONFIG_TEST_IMPORT, undefined);
+        config.loadEnvironment();
+        assert.equal(process.env.AUTH_CONFIG_TEST_IMPORT, 'local');
+        assert.equal(process.env.AUTH_CONFIG_TEST_EXISTING, 'inherited');
+      `
+    ], { cwd: directory, env: environment, timeout: 10_000 });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test('opaque tokens and client-address rate-limit buckets use one-way, keyed hashes', () => {

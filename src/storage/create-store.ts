@@ -4,9 +4,9 @@ import { MemoryStore } from './memory-store.js';
 import { PostgresStore } from './postgres/store.js';
 import type { Store } from './store.js';
 
-export function createStore(config: AuthConfig, environment = process.env.NODE_ENV): Store {
+export function createStore(config: AuthConfig): Store {
   if (config.AUTH_STORAGE === 'memory') {
-    if (environment === 'production') {
+    if (config.NODE_ENV === 'production') {
       throw new Error('AUTH_STORAGE=memory is not permitted when NODE_ENV=production.');
     }
     return new MemoryStore();

@@ -71,7 +71,7 @@ function parsePreviousKeys(value: string | undefined) {
 export async function createTokenService(config: AuthConfig): Promise<TokenService> {
   let activePem = config.AUTH_SIGNING_PRIVATE_KEY?.replace(/\\n/g, '\n');
   if (!activePem) {
-    if (config.AUTH_STORAGE === 'postgres' || process.env.NODE_ENV === 'production') {
+    if (config.AUTH_STORAGE === 'postgres' || config.NODE_ENV === 'production') {
       throw new Error('AUTH_SIGNING_PRIVATE_KEY is required for durable or production deployments.');
     }
     const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });

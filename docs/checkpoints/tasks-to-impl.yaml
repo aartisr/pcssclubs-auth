@@ -1,14 +1,14 @@
 metadata:
   generated: "2026-12-17T12:47:53-05:00"
-  source_tasks: "docs/IMPLEMENTATION_PLAN.md#S7-T02,S7-T03"
-  last_updated: "2026-12-17T12:47:53-05:00"
+  source_tasks: "docs/IMPLEMENTATION_PLAN.md#S7-T02,S7-T03,S7-T07"
+  last_updated: "2026-12-17"
 
 summary:
-  total_tasks: 2
-  completed_tasks: 0
+  total_tasks: 3
+  completed_tasks: 1
   in_progress_tasks: 2
   pending_tasks: 0
-  completion_percentage: 0.0
+  completion_percentage: 33.3
 
 tasks:
   - task_id: "S7-T02"
@@ -19,7 +19,11 @@ tasks:
         - file: "tests/storage-contract.test.ts"
           changes:
             - change_type: "added"
-              description: "Shared Store contract for memory and opt-in PostgreSQL in a temporary schema."
+              description: "Shared Store contract for memory and opt-in PostgreSQL; includes concurrent identities and snapshot isolation."
+        - file: "src/storage/memory-store.ts"
+          changes:
+            - change_type: "modified"
+              description: "Atomic indexed identity upsert and snapshots on record reads/writes."
         - file: "docs/README.md"
           changes:
             - change_type: "modified"
@@ -40,7 +44,7 @@ tasks:
       build_passed: true
       test_results:
         command: "npm test"
-        passed: 44
+        passed: 55
         failed: 0
         skipped: 1
         failures: []
@@ -74,11 +78,85 @@ tasks:
         failed: 0
         skipped: 0
         failures: []
-      notes: "100/100 flows passed at concurrency 4; 940.38 flows/second, p50 3.65 ms, p95 6.98 ms, p99 10.91 ms. PostgreSQL pool saturation and production capacity remain unmeasured."
+      notes: "Latest rerun: 100/100 flows at concurrency 4; 944.49 flows/second, p50 3.76 ms, p95 7.05 ms, p99 11.61 ms. PostgreSQL pool saturation and production capacity remain unmeasured."
     upstream_trace:
       plan_item: "13.3 Slice 7, S7-T03"
       requirements: ["REQ-010"]
       full_trace: "REQ-010 -> Slice 7 S7-T03 -> scripts/benchmark-auth.ts -> local baseline captured; PostgreSQL/staging baseline pending"
+  - task_id: "S7-T07"
+    description: "Verify independent injectable composition, explicit configuration, resource lifecycle, and adapter substitutability."
+    status: "completed"
+    implementation:
+      files_changed:
+        - file: "src/service.ts"
+          changes:
+            - change_type: "modified"
+              description: "Public typed adapter injection and independent instances with once-only storage closure."
+        - file: "src/config.ts"
+          changes:
+            - change_type: "modified"
+              description: "Explicit environment loading and parsed NODE_ENV."
+        - file: "src/app.ts"
+          changes:
+            - change_type: "modified"
+              description: "Single exported client-address resolver type shared by the factory."
+        - file: "src/node-server.ts"
+          changes:
+            - change_type: "modified"
+              description: "Explicit configuration/factory calls and service-owned shutdown."
+        - file: "src/index.ts"
+          changes:
+            - change_type: "modified"
+              description: "Vercel-owned warm-instance caching and initialization retry."
+        - file: "src/clients/provision.ts"
+          changes:
+            - change_type: "modified"
+              description: "Retained CLI environment-file loading explicitly."
+        - file: "src/storage/postgres/migrate.ts"
+          changes:
+            - change_type: "modified"
+              description: "Retained migration environment-file loading explicitly."
+        - file: "src/storage/create-store.ts"
+          changes:
+            - change_type: "modified"
+              description: "Production guard uses explicit configuration as its single environment source."
+        - file: "src/tokens/token-service.ts"
+          changes:
+            - change_type: "modified"
+              description: "Signing-key production guard uses explicit configuration."
+        - file: "src/storage/store.ts"
+          changes:
+            - change_type: "modified"
+              description: "Documented atomicity and snapshot obligations on the port."
+        - file: "tests/service.test.ts"
+          changes:
+            - change_type: "added"
+              description: "Adapter injection, instance isolation, lifecycle and failure regressions."
+        - file: "tests/config-storage.test.ts"
+          changes:
+            - change_type: "modified"
+              description: "Import isolation, file precedence and explicit production safeguards."
+        - file: "tests/vercel.test.ts"
+          changes:
+            - change_type: "modified"
+              description: "Failed-initialization retry and concurrent request checks."
+        - file: "docs/README.md"
+          changes:
+            - change_type: "modified"
+              description: "Clean-checkout setup, embedding API and extension/lifetime contracts."
+    verification:
+      build_passed: true
+      test_results:
+        command: "npm test"
+        passed: 55
+        failed: 0
+        skipped: 1
+        failures: []
+      notes: "Typecheck/build pass; compiled Node health/discovery/JWKS probes return 200 and SIGTERM exits 0. PostgreSQL skip is an existing S7-T02 gap, not completion evidence."
+    upstream_trace:
+      plan_item: "13.3 Slice 7, S7-T07"
+      requirements: ["REQ-001", "REQ-002", "REQ-011"]
+      full_trace: "REQ-001/002/011 -> S7-T07 -> explicit composition, adapter snapshots and lifecycle -> regression and Node runtime evidence"
 
 pending_tasks: []
 untracked_changes: []
@@ -101,6 +179,20 @@ traceability_chain:
       - "scripts/benchmark-auth.ts"
       - "docs/PERFORMANCE_BASELINE.md"
     status: "partial"
+  - chain_id: "TRACE-S7-007"
+    requirements: ["REQ-001", "REQ-002", "REQ-011"]
+    plan_phase: "Slice 7"
+    plan_item: "S7-T07"
+    tasks: ["S7-T07"]
+    files:
+      - "src/service.ts"
+      - "src/config.ts"
+      - "src/storage/memory-store.ts"
+      - "tests/service.test.ts"
+      - "tests/config-storage.test.ts"
+      - "tests/storage-contract.test.ts"
+      - "tests/vercel.test.ts"
+    status: "complete"
 
 validation:
   passed: false

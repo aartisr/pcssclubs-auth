@@ -79,9 +79,93 @@ async function registerStoreContractTests(context: TestContext, store: Store, na
     assert.equal((await store.getUserById(user.id))?.id, user.id);
   });
 
+  await context.test('concurrent identity upserts preserve a single stable user ID', async () => {
+    const subject = `concurrent-${namespace}`;
+    const users = await Promise.all(Array.from({ length: 8 }, () => store.upsertUser({
+      issuer,
+      subject,
+      emailVerified: true,
+      disabled: false
+    })));
+    assert.equal(new Set(users.map(result => result.id)).size, 1);
+    assert.equal((await store.getUser(issuer, subject))?.id, users[0]?.id);
+  });
+
+  await context.test('stored client and identity records are isolated from caller mutations', async () => {
+    const registration = {
+      clientId: `snapshot-${namespace}`,
+      displayName: 'Snapshot client',
+      clientSecretHash: hashToken(newToken()),
+      redirectUris: ['https://client.example.test/callback'],
+      logoutUris: ['https://client.example.test/'],
+      enabled: true
+    };
+    await store.createClient(registration, actor);
+    registration.redirectUris.push('https://other.example.test/callback');
+    const client = await store.getClient(registration.clientId);
+    assert.ok(client);
+    assert.deepEqual(client.redirectUris, ['https://client.example.test/callback']);
+    client.redirectUris.length = 0;
+    client.logoutUris.length = 0;
+    client.clientSecrets[0]!.hash = 'changed-by-caller';
+    const storedClient = await store.getClient(registration.clientId);
+    assert.deepEqual(storedClient?.redirectUris, ['https://client.example.test/callback']);
+    assert.deepEqual(storedClient?.logoutUris, ['https://client.example.test/']);
+    assert.equal(storedClient?.clientSecrets[0]?.hash, registration.clientSecretHash);
+
+    const created = await store.upsertUser({
+      issuer,
+      subject: `snapshot-${namespace}`,
+      emailVerified: true,
+      disabled: true
+    });
+    created.disabled = false;
+    assert.equal((await store.getUserById(created.id))?.disabled, true);
+    const readBack = await store.getUser(issuer, created.subject);
+    assert.ok(readBack);
+    readBack.disabled = false;
+    assert.equal((await store.getUser(issuer, created.subject))?.disabled, true);
+    const byId = await store.getUserById(created.id);
+    assert.ok(byId);
+    byId.disabled = false;
+    assert.equal((await store.getUserById(created.id))?.disabled, true);
+  });
+
+  await context.test('code and session writes and reads do not expose mutable stored records', async () => {
+    const code = {
+      hash: hashToken(`snapshot-code-${namespace}`),
+      clientId,
+      userId: user.id,
+      redirectUri: 'https://client.example.test/callback',
+      codeChallenge: `snapshot-challenge-${namespace}`,
+      nonce: `snapshot-nonce-${namespace}`,
+      scopes: ['openid'],
+      expiresAt: Date.now() + 60_000
+    };
+    await store.putCode(code);
+    code.scopes.push('email');
+    const redeemed = await store.consumeCode(code.hash, clientId, code.redirectUri, code.codeChallenge);
+    assert.ok(redeemed);
+    assert.deepEqual(redeemed.scopes, ['openid']);
+    redeemed.usedAt = undefined;
+    assert.equal(await store.consumeCode(code.hash, clientId, code.redirectUri, code.codeChallenge), null);
+
+    const session = {
+      hash: hashToken(`snapshot-session-${namespace}`),
+      userId: user.id,
+      expiresAt: Date.now() + 60_000
+    };
+    await store.putSession(session);
+    session.expiresAt = Date.now() - 1;
+    const readBack = await store.getSession(session.hash);
+    assert.ok(readBack);
+    readBack.expiresAt = Date.now() - 1;
+    assert.ok(await store.getSession(session.hash));
+  });
+
   await context.test('authorization flows expire and can be consumed only once', async () => {
     const stateHash = hashToken(`flow-${namespace}`);
-    await store.putFlow({
+    const pendingFlow = {
       stateHash,
       clientState: `client-state-${namespace}`,
       clientId,
@@ -92,11 +176,15 @@ async function registerStoreContractTests(context: TestContext, store: Store, na
       downstreamNonce: `downstream-nonce-${namespace}`,
       scopes: ['openid', 'email'],
       expiresAt: Date.now() + 60_000
-    });
+    };
+    await store.putFlow(pendingFlow);
+    pendingFlow.scopes.push('profile');
+    pendingFlow.expiresAt = Date.now() - 1;
 
     const flow = await store.consumeFlow(stateHash);
     assert.equal(flow?.clientId, clientId);
     assert.equal(flow?.downstreamNonce, `downstream-nonce-${namespace}`);
+    assert.deepEqual(flow?.scopes, ['openid', 'email']);
     assert.equal(await store.consumeFlow(stateHash), null);
 
     const expiredStateHash = hashToken(`expired-flow-${namespace}`);

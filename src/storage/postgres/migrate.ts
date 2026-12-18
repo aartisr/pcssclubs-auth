@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { Pool } from 'pg';
-import { readDatabaseUrl } from '../../config.js';
+import { loadEnvironment, readDatabaseUrl } from '../../config.js';
 
 const migrations = [
   { version: '001_initial', path: new URL('../../../migrations/001_initial.sql', import.meta.url) },
@@ -57,6 +57,7 @@ async function migrate() {
 }
 
 try {
+  loadEnvironment();
   await migrate();
 } catch (error) {
   console.error('Database migration failed:', error instanceof Error ? error.message : error);

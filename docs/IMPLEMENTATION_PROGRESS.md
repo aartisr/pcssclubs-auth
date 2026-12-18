@@ -4,7 +4,7 @@ This is the running status for [docs/IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PL
 
 ## Status summary
 
-- **Current slice:** Slice 7 — End-to-end verification and rollout
+- **Current slice:** Slice 7 — End-to-end verification and rollout; composition review S7-T07 complete
 - **Overall status:** In progress
 - **Production readiness:** Not production-ready; PostgreSQL integration, configured OIDC provider, independent relying-party validation, production performance baseline, and staging/rollback rehearsal remain.
 - **Last updated:** 2026-12-17
@@ -28,7 +28,7 @@ This is the running status for [docs/IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PL
 | 4 — Client onboarding and secret lifecycle | Implementation complete; integration pending | PostgreSQL CLI provisioning, client disable/enable, overlapping secret rotation, audit events. | Memory-store contract tests pass; PostgreSQL execution awaits a database. |
 | 5 — Standards-compliant OIDC tokens and discovery | Implementation complete; relying-party validation pending | RS256 ID/access tokens, JWKS, userinfo, stable key loading, and overlapping signing-key rotation. | Token signature/claims and old-key overlap tests pass; verify with an independent OIDC relying party before launch. |
 | 6 — Operations, abuse controls, and deployment | Implementation complete; host runtime verified | Added shared PostgreSQL rate limits, privacy-safe request telemetry, health probes, bounded cleanup, graceful shutdown, a Node/container path, and optional Vercel wiring. | Node and container health/discovery smoke checks pass; Podman image build used corporate registry secrets; Vercel and PostgreSQL deployment checks remain. |
-| 7 — End-to-end verification and rollout | In progress; S7-T01 complete, S7-T02/S7-T03 advanced locally | Added a reusable storage-contract suite for memory and opt-in isolated PostgreSQL, plus an in-process authorization/token benchmark. | `npm test`: 44 passed, 0 failed, 1 PostgreSQL contract skipped; benchmark: 100/100 successful at concurrency 4. PostgreSQL execution, production performance, provider, staging and rollback remain outstanding. |
+| 7 — End-to-end verification and rollout | In progress; S7-T01/S7-T07 complete, S7-T02/S7-T03 advanced locally | Shared adapter contracts, independent injectable service composition/lifecycle, explicit configuration loading, and a local authorization/token benchmark. | Latest `npm test`: 55 passed, 0 failed, 1 PostgreSQL contract skipped; benchmark: 100/100 successful at concurrency 4. PostgreSQL execution, production performance, provider, staging and rollback remain outstanding. |
 
 ## Decisions and constraints
 
@@ -40,6 +40,8 @@ This is the running status for [docs/IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PL
 - Performance targets will be set only after repeatable measurements on representative deployment infrastructure.
 - Production OIDC tokens use a stable RSA key; previous signing keys remain in JWKS during a controlled overlap window.
 - Client secrets are random high-entropy values, stored only as SHA-256 hashes, and can overlap during planned rotation.
+- Service composition uses explicit factory injection with the existing `Store`, `UpstreamOidc`, and `TokenService` ports. Host adapters own process caching, transport metadata, and scheduling; no DI framework or dynamic plugin registry is required.
+- A service owns its initialized store, including an injected one; hosts drain requests before calling the service's idempotent `close()`. Configuration imports have no environment-loading side effects.
 
 ## Slice 1 work log
 
@@ -123,7 +125,7 @@ This is the running status for [docs/IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PL
 - `npm audit --omit=dev` — clean; `npm ls` confirms `@hono/node-server@2.1.11` and `zod@4.6.7`.
 - Final Slice 6 validation: `npm run typecheck`, `npm run build`, and `npm test` pass; 14 tests pass. `npm audit --omit=dev` reports zero vulnerabilities.
 - Vercel wiring validation: `npm ci`, typecheck, build, and JSON config validation passed; all 16 tests passed, including a Vercel-entrypoint request using its client-IP adapter. `npm audit --omit=dev` reported zero vulnerabilities.
-- Current regression suite: `npm test` — exit 0; 44 passed, 0 failed, 1 skipped (the opt-in PostgreSQL contract because `TEST_DATABASE_URL` is not configured). `npm run build` and `npm run typecheck` — passed; typecheck includes source, tests, and the benchmark.
+- Before the composition review, regression suite: `npm test` — exit 0; 44 passed, 0 failed, 1 skipped (the opt-in PostgreSQL contract because `TEST_DATABASE_URL` is not configured). `npm run build` and `npm run typecheck` — passed; typecheck includes source, tests, and the benchmark.
 - Regression coverage includes successful upstream and broker token flows, provider signature/state/nonce/issuer/audience failures, authorization parameter ambiguity, PKCE, client-secret expiry/disablement, session/logout, disabled and unverified users, userinfo scopes, body limits, health, cleanup authentication, token-key rotation, and memory-store concurrency/replay.
 - Added one shared storage contract for client rotation/disablement, stable user identity and disabled status, flow expiry/single-use, authorization-code binding and concurrent redemption, session revocation/expiry, and isolated rate-limit buckets. It runs against memory by default; with `TEST_DATABASE_URL`, it applies all checked-in migrations in a uniquely named disposable schema and runs the same assertions against PostgreSQL before dropping the schema.
 - Local performance diagnostic ([docs/PERFORMANCE_BASELINE.md](./PERFORMANCE_BASELINE.md)): `npm run benchmark` completed 100/100 authorization → callback → token-exchange transactions at concurrency 4 on Node v20.15.1; throughput 940.38 transactions/second; p50 3.65 ms, p95 6.98 ms, p99 10.91 ms. This was rerun without another build running concurrently. It uses `MemoryStore` and an in-process provider stub; it is not a PostgreSQL or production capacity result.
@@ -146,3 +148,24 @@ This is the running status for [docs/IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PL
 - **Not covered by this broker repository:** Robotics Team view/edit separation and application-local editor authorization. Those checks must run in the Robotics app; the broker must not become the source of club editor permissions.
 - **Blocked on staging access:** corporate-provider interoperability, account switching in Robotics, deployment ingress/client-IP behavior, external scheduler credentials, backup/restore, and rollback rehearsal.
 - **Not approved for production:** the PostgreSQL contract and pool-aware performance run are still open, as are the staging and Robotics migration gates above.
+
+## Composition and adapter substitutability review — S7-T07
+
+### Findings and implementation
+
+- The service factory was private and process-cached, binding all callers to the first configuration and address resolver. Exported `createService({ config, resolveClientAddress, store?, upstream?, tokens? })`; each call now has independent composition, with optional adapters using the existing typed ports. Vercel alone retains per-warm-instance caching and retries failed initialization; Node creates one explicit instance.
+- Configuration imports previously loaded files and storage/token safeguards consulted ambient `NODE_ENV`. Moved file loading to explicit runtime/CLI entrypoint calls and included `NODE_ENV` in validated configuration. Importing the core no longer changes the environment.
+- Added service-owned, once-only storage closure, including concurrent callers and rejected closure attempts. Initialization failures still release storage; initialization and cleanup failures are both preserved.
+- Memory identity upsert previously yielded between lookup and insertion, allowing concurrent calls to create different IDs for one identity. Added an issuer/subject index and a synchronous lookup/write section; lookup is now direct rather than a full user scan.
+- Memory records previously retained/exposed mutable arrays and objects, unlike PostgreSQL serialization. Snapshot writes/reads now protect client allowlists/secrets, users, flows, codes, and sessions. Documented atomicity and snapshot requirements on the storage port and in the extension guide.
+- Kept endpoint behavior and existing built-in defaults; did not add dependencies, a DI container, a plugin registry, or speculative route/file rearrangements. Updated clean-checkout instructions to use approved environment injection without requiring a copied template.
+
+### Verification
+
+- New tests were run before implementation: the factory export was unavailable, concurrent identity upserts produced eight different IDs, and client/code snapshot assertions failed. The corresponding tests pass after the fixes.
+- `npm test`: **55 passed, 0 failed, 1 skipped**. The skip remains the PostgreSQL contract without `TEST_DATABASE_URL`.
+- `npm run typecheck` and `npm run build`: passed.
+- New coverage: independent instances, complete flow with injected adapters, initialization/cleanup failure preservation, repeated/concurrent closure, explicit production safeguards, side-effect-free config imports, environment-file precedence, Vercel initialization retry/concurrent requests, concurrent identity upserts, and mutable-record isolation.
+- Compiled Node runtime smoke from a temporary working directory: `/health`, `/health/live`, `/health/ready`, discovery, and JWKS returned 200 with expected response shapes; `SIGTERM` drained and exited 0. The helper process was stopped.
+- Uncontended local benchmark rerun: **100/100** flows, concurrency **4**, **944.49 flows/s**, p50 **3.76 ms**, p95 **7.05 ms**, p99 **11.61 ms**. Memory/stub diagnostic only; not a statistically established performance improvement or production capacity claim.
+- Existing container evidence predates this review; the current source was built and Node-smoke-tested, not rebuilt into a new container. PostgreSQL, corporate-provider, independent-client, and staging/rollback gates remain unchanged.

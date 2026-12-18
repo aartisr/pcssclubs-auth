@@ -1,10 +1,13 @@
 import { config as loadEnv } from 'dotenv';
 import { z } from 'zod';
 
-loadEnv({ path: '.env.local', quiet: true });
-loadEnv({ path: '.env', quiet: true });
+export function loadEnvironment() {
+  loadEnv({ path: '.env.local', quiet: true });
+  loadEnv({ path: '.env', quiet: true });
+}
 
 const schema = z.object({
+  NODE_ENV: z.string().default('development'),
   AUTH_ORIGIN: z.string().url(),
   UPSTREAM_OIDC_ISSUER: z.string().url(),
   UPSTREAM_OIDC_CLIENT_ID: z.string().min(1),

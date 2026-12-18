@@ -30,7 +30,7 @@ const operationLabels = new Map([
   ['GET /internal/cleanup', 'maintenance']
 ]);
 type RateLimitRoute = keyof typeof rateLimits;
-type ClientAddressResolver = (context: Context) => string;
+export type ClientAddressResolver = (context: Context) => string;
 
 function isValidOpaqueValue(value: string) {
   return value.length > 0 && value.length <= 512 && !/[\u0000-\u001f\u007f]/.test(value);

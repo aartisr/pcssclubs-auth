@@ -1,15 +1,25 @@
 import { getConnInfo } from '@hono/vercel';
 import { Hono } from 'hono';
-import { getService } from './service.js';
+import { loadEnvironment, readConfig } from './config.js';
+import { createService, type AuthService } from './service.js';
 
+loadEnvironment();
 const app = new Hono();
+let servicePromise: Promise<AuthService> | undefined;
 
 app.all('*', async c => {
-  const service = await getService(context => {
-    const address = getConnInfo(context).remote.address;
-    if (!address) throw new Error('Unable to determine the connected client address.');
-    return address;
+  servicePromise ??= createService({
+    config: readConfig(),
+    resolveClientAddress: context => {
+      const address = getConnInfo(context).remote.address;
+      if (!address) throw new Error('Unable to determine the connected client address.');
+      return address;
+    }
+  }).catch(error => {
+    servicePromise = undefined;
+    throw error;
   });
+  const service = await servicePromise;
   return service.app.fetch(c.req.raw);
 });
 

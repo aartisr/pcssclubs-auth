@@ -11,7 +11,7 @@ This project is a standalone authentication broker for the PCSS Clubs applicatio
 - Keep protocol, storage, and HTTP behavior independent from deployment adapters.
 - Run the same service as a Node process or container on Node-compatible hosting; use a thin platform adapter where a provider requires one.
 
-## Current scaffold
+## Components
 
 The service includes a Hono HTTP layer, OIDC Authorization Code + PKCE flow, a storage interface, a development memory store, application metadata endpoints, and a typed environment contract.
 
@@ -20,11 +20,17 @@ The memory store is deliberately development-only. Production must use a durable
 ## Local start
 
 ```bash
-cp .env.example .env.local
-# Fill in the upstream OIDC values and a 32-byte base64url secret.
-npm install
+npm ci
+export NODE_ENV=development
+export AUTH_STORAGE=memory
+export AUTH_ORIGIN=http://localhost:4000
+export AUTH_SESSION_SECRET="$(node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))")"
+# Supply UPSTREAM_OIDC_ISSUER, UPSTREAM_OIDC_CLIENT_ID, and
+# UPSTREAM_OIDC_CLIENT_SECRET through your approved secret manager.
 npm run dev
 ```
+
+Dependencies use the checked-in corporate npm registry configuration; authenticate to that registry before installing. The Node, Vercel, provisioning, and migration entrypoints explicitly load optional local environment files. Existing environment variables win over `.env.local`, which wins over `.env`. Importing configuration or the service factory does not load files or mutate the process environment.
 
 For durable local development, set `AUTH_STORAGE=postgres`, `DATABASE_URL`, and `AUTH_SIGNING_PRIVATE_KEY` in `.env.local`, then apply the schema before starting the service. Configure the signing key as a PKCS#8 PEM RSA private key of at least 2048 bits; production deployments must use a stable key from a secret manager. Memory mode generates an ephemeral key for local flow development.
 
@@ -100,6 +106,45 @@ The broker core is the Hono Fetch application composed by `src/service.ts`. It o
 | Other Node-compatible cloud | `npm start` or the container image; use a provider adapter only if required | Platform-provided trusted peer metadata or ingress-level rate limiting | In-process cleanup or authenticated external scheduler |
 
 This keeps deployment choice out of protocol and storage code. Node-compatible hosts can run the standard Node server or container without a Vercel account, SDK, or configuration. The optional Vercel adapter is only for Vercel's request-IP and function integration. Runtimes without Node.js APIs are not supported by the current PostgreSQL/crypto stack.
+
+### Embedding and extension contracts
+
+[`createService`](../src/service.ts) is the explicit composition root. Each call creates an independent service without a process-wide singleton. It requires validated configuration and a trusted client-address resolver; optional `store`, `upstream`, and `tokens` adapters replace the built-in implementations without changing protocol routes. Use the source modules in a workspace or their compiled equivalents after building; this repository is not currently a published npm library.
+
+For example, to embed the broker in a Node HTTP host:
+
+```js
+import { serve } from '@hono/node-server';
+import { getConnInfo } from '@hono/node-server/conninfo';
+import { readConfig } from './dist/config.js';
+import { createService } from './dist/service.js';
+
+const service = await createService({
+  config: readConfig(process.env),
+  resolveClientAddress: context => {
+    const address = getConnInfo(context).remote.address;
+    if (!address) throw new Error('Client address is unavailable.');
+    return address;
+  }
+});
+const server = serve({ fetch: service.app.fetch, port: 4000 });
+// During host shutdown, drain server requests before awaiting service.close().
+```
+
+Embedded hosts own their HTTP server, shutdown hooks, and cleanup scheduling. Use the standard Node entrypoint when those defaults are sufficient; it already handles draining, periodic bounded cleanup, and storage closure.
+
+| Extension | Contract | Responsibilities |
+|---|---|---|
+| Persistence | [`Store`](../src/storage/store.ts) | Atomic one-time flow/code consumption, exact bindings, stable issuer/subject identities, expiry, snapshot records, shared rate limits, readiness, lifecycle, client administration |
+| Identity provider | [`UpstreamOidc`](../src/oidc/upstream.ts) | Authorization initiation and verified identity completion, including signature, issuer, audience, state, nonce, and PKCE checks |
+| Token implementation | [`TokenService`](../src/tokens/token-service.ts) | Signed token issuance, claims/expiry validation, access-token verification, JWKS and rotation consistent with discovery |
+| Host integration | [`ClientAddressResolver`](../src/service.ts) and Hono Fetch | Trusted transport/platform metadata, never unvalidated forwarding headers |
+
+The service initializes its store and owns closing it, including a supplied store. Do not share one store instance between independently owned services. Initialization failure closes the store; if cleanup also fails, both errors are retained in an `AggregateError`. Concurrent or repeated `service.close()` calls share one close attempt, including its failure. Stop accepting requests and drain in-flight work before closing.
+
+Configuration is explicit: `readConfig(environment)` validates `NODE_ENV` along with the auth settings, and built-in storage/signing safeguards use that configuration rather than ambient process state. Treat configuration and adapters as application-owned startup dependencies, not request-controlled input. A custom store overrides the built-in `AUTH_STORAGE` selection; the embedding application must enforce its durability and operational requirements. Custom identity/token adapters are trusted code and must retain the security guarantees above. The default production memory prohibition and durable signing-key requirements remain in place.
+
+This is a ports-and-adapters design with constructor/factory injection and explicit resource ownership, not a dynamic plugin registry or DI framework. The shared storage contract tests exercise both built-in adapters; extend that suite when adding another adapter. Snapshot semantics prevent callers from mutating memory-store state through returned records, matching database serialization behavior.
 
 ### Node.js host
 

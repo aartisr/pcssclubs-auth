@@ -1,7 +1,7 @@
 import { createStore } from '../storage/create-store.js';
 import { hashToken, newToken } from '../storage/crypto.js';
 import type { NewClient } from '../storage/store.js';
-import { readConfig } from '../config.js';
+import { loadEnvironment, readConfig } from '../config.js';
 
 type Options = Map<string, string[]>;
 
@@ -67,6 +67,7 @@ function parseClientOptions(options: Options): Omit<NewClient, 'clientSecretHash
 }
 
 async function run() {
+  loadEnvironment();
   const [command, ...args] = process.argv.slice(2);
   const config = readConfig();
   if (config.AUTH_STORAGE !== 'postgres') {

@@ -57,6 +57,7 @@ export type Session = {
   revokedAt?: number;
 };
 
+/** Record inputs and outputs are snapshots, never mutable references into stored state. */
 export interface Store {
   initialize(): Promise<void>;
   close(): Promise<void>;
@@ -69,10 +70,13 @@ export interface Store {
   setClientEnabled(clientId: string, enabled: boolean, actor: string): Promise<void>;
   getUser(issuer: string, subject: string): Promise<User | null>;
   getUserById(id: string): Promise<User | null>;
+  /** Atomically preserve identity and disabled status for an existing issuer/subject pair. */
   upsertUser(user: Omit<User, 'id'>): Promise<User>;
   putFlow(flow: AuthorizationFlow): Promise<void>;
+  /** Atomically consume an unexpired flow at most once. */
   consumeFlow(stateHash: string): Promise<AuthorizationFlow | null>;
   putCode(code: AuthorizationCode): Promise<void>;
+  /** Atomically redeem an unexpired code once; binding mismatches must not consume it. */
   consumeCode(hash: string, clientId: string, redirectUri: string, codeChallenge: string): Promise<AuthorizationCode | null>;
   putSession(session: Session): Promise<void>;
   getSession(hash: string): Promise<Session | null>;

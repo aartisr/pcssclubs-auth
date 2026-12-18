@@ -17,3 +17,5 @@ npm run dev
 ```
 
 The default development storage is in-memory. For PostgreSQL setup and migrations, see [docs/README.md](docs/README.md). Configure a durable store before production use; the storage boundary is intentionally isolated from protocol and HTTP code.
+
+For embedding, [`createService`](src/service.ts) accepts explicit configuration, a trusted client-address resolver, and optional storage/OIDC/token adapters. Each instance has its own lifecycle and an idempotent `close()` method. See [extension contracts](docs/README.md#embedding-and-extension-contracts) for adapter guarantees and resource ownership.

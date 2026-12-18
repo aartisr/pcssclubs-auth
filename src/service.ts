@@ -1,47 +1,48 @@
-import type { Context, Hono } from 'hono';
-import { createApp } from './app.js';
-import { readConfig } from './config.js';
-import { createUpstreamOidc } from './oidc/upstream.js';
+import type { Hono } from 'hono';
+import { createApp, type ClientAddressResolver } from './app.js';
+import type { AuthConfig } from './config.js';
+import { createUpstreamOidc, type UpstreamOidc } from './oidc/upstream.js';
 import { createStore } from './storage/create-store.js';
 import type { Store } from './storage/store.js';
-import { createTokenService } from './tokens/token-service.js';
+import { createTokenService, type TokenService } from './tokens/token-service.js';
 
-export type ClientAddressResolver = (context: Context) => string;
+export type { ClientAddressResolver } from './app.js';
 
 export type AuthService = {
   app: Hono;
   store: Store;
+  close(): Promise<void>;
 };
 
-async function createService(resolveClientAddress: ClientAddressResolver): Promise<AuthService> {
-  const config = readConfig();
-  const store = createStore(config);
+export type ServiceOptions = {
+  config: AuthConfig;
+  resolveClientAddress: ClientAddressResolver;
+  store?: Store;
+  upstream?: UpstreamOidc;
+  tokens?: TokenService;
+};
+
+export async function createService(options: ServiceOptions): Promise<AuthService> {
+  const { config, resolveClientAddress } = options;
+  const store = options.store ?? createStore(config);
+  let closePromise: Promise<void> | undefined;
+  const close = () => closePromise ??= Promise.resolve().then(() => store.close());
 
   try {
     await store.initialize();
-    const tokens = await createTokenService(config);
+    const tokens = options.tokens ?? await createTokenService(config);
+    const upstream = options.upstream ?? createUpstreamOidc(config);
     return {
-      app: createApp(config, store, createUpstreamOidc(config), tokens, resolveClientAddress),
-      store
+      app: createApp(config, store, upstream, tokens, resolveClientAddress),
+      store,
+      close
     };
   } catch (error) {
     try {
-      await store.close();
+      await close();
     } catch (closeError) {
       throw new AggregateError([error, closeError], 'Service initialization failed and storage cleanup also failed.');
     }
     throw error;
   }
-}
-
-let servicePromise: Promise<AuthService> | undefined;
-
-export function getService(resolveClientAddress: ClientAddressResolver) {
-  if (!servicePromise) {
-    servicePromise = createService(resolveClientAddress).catch(error => {
-      servicePromise = undefined;
-      throw error;
-    });
-  }
-  return servicePromise;
 }

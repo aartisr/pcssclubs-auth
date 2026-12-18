@@ -396,6 +396,7 @@ Create these boundaries incrementally as slices need them; do not move files or 
 - [ ] S7-T04 Exercise staging acceptance for anonymous access, member/editor separation, account switching, logout, disabled accounts, and wrong redirects.
 - [ ] S7-T05 Follow the Robotics feature-flag migration and rollback sequence in Section 11; do not remove the direct provider until rollback expires.
 - [ ] S7-T06 Complete the acceptance checklist and document any deployment-specific limits before production approval.
+- [x] S7-T07 Review composition and adapter substitutability: expose injectable independent service instances, explicit environment loading, deterministic storage ownership/closure, and concurrent identity/snapshot regression tests. Traces REQ-001, REQ-002, REQ-011; this local completion does not close the PostgreSQL or staging gates.
 
 **Exit gate:** All critical security tests pass, performance has a measured baseline, staging acceptance is signed off, and rollback is rehearsed.
 
@@ -419,6 +420,7 @@ These are release-blocking regardless of slice:
 - **Storage tiers:** `npm test` runs the shared `Store` contract against memory. Setting `TEST_DATABASE_URL` runs the same contract against `PostgresStore` in a temporary schema, applies the repository migrations there, and drops that schema afterward. Only point it at a disposable test database; it never uses `DATABASE_URL`. Memory tests do not count as PostgreSQL verification.
 - **Performance tier:** `npm run benchmark` exercises authorize → callback → token exchange with real broker signing and a bounded in-process provider stub. It reports throughput, errors, and p50/p95/p99 latency. Its memory-only result is diagnostic; production capacity claims require PostgreSQL, a real deployment profile, and pool-saturation measurements.
 - **Runtime tiers:** smoke-test the Node server and production container using health and discovery endpoints. Vercel remains one optional adapter; other Node-compatible hosts use the standard Node/container entry point and their own trusted client-IP and scheduler configuration.
+- **Composition tier:** exercise independent service instances, replace storage/upstream/token adapters through the public factory, verify initialization/cleanup error preservation and idempotent close, and prove importing configuration does not load environment files. Storage contracts also cover concurrent identity upserts and caller-mutation isolation.
 - **External acceptance:** validate the configured identity provider and broker tokens with an independent relying party in staging. Local test-issuer tests do not substitute for either external check.
 - **Test data:** generate isolated users/flows per test, use non-production client fixtures, avoid shared persistent state, and assert rejected requests do not create sessions or consume valid codes.
 
@@ -428,8 +430,8 @@ Requirement IDs below are the traceability baseline distilled from the existing 
 
 | REQ ID | Requirement | Plan slices | Completion evidence |
 |---|---|---|---|
-| REQ-001 | Keep the authentication broker independently deployable and separate from club applications. | S0, S6, S7 | Runtime/configuration docs, deployment artifacts, migration rollout. |
-| REQ-002 | Support reusable database-neutral storage with memory development mode and durable PostgreSQL production mode. | S0, S1, S7 | `Store` port, adapters, migrations, contract/integration tests. |
+| REQ-001 | Keep the authentication broker independently deployable and separate from club applications. | S0, S6, S7 | Injectable service factory, runtime/configuration docs, deployment artifacts, migration rollout. |
+| REQ-002 | Support reusable database-neutral storage with memory development mode and durable PostgreSQL production mode. | S0, S1, S7 | `Store` port, injectable adapters, migrations, atomic identity/snapshot contracts and integration tests. |
 | REQ-003 | Authenticate through upstream OIDC and validate the resulting identity and policy. | S2, S7 | OIDC flow modules and provider integration tests. |
 | REQ-004 | Issue only short-lived, single-use codes bound to a registered client and exact redirect. | S1, S2, S7 | Atomic code store/exchange implementation and replay tests. |
 | REQ-005 | Require downstream PKCE and preserve state/nonce transaction integrity. | S2, S7 | Persisted flow state and negative/concurrent tests. |
@@ -438,4 +440,4 @@ Requirement IDs below are the traceability baseline distilled from the existing 
 | REQ-008 | Provision clients and rotate secrets without production defaults or plaintext secret storage. | S1, S4, S6 | Provisioning command/workflow, hashed secrets, audit evidence. |
 | REQ-009 | Provide standards-compliant discovery, signed ID tokens, and verifiable keys. | S5, S7 | Discovery/JWKS endpoints and independent-client validation. |
 | REQ-010 | Operate with privacy-safe observability, abuse controls, and an evidence-based performance baseline. | S6, S7 | Redaction tests, rate limits, dashboards/runbook, benchmark results. |
-| REQ-011 | Be reproducible to install, configure, migrate, run, health-check, and shut down. | S0, S1, S6 | Clean-checkout developer/deployment procedures and smoke checks. |
+| REQ-011 | Be reproducible to install, configure, migrate, run, health-check, and shut down. | S0, S1, S6, S7 | Explicit environment loading, service lifecycle tests, clean-checkout procedures and smoke checks. |
