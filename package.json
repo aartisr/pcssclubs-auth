@@ -17,7 +17,8 @@
     "benchmark": "tsx scripts/benchmark-auth.ts",
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.tests.json",
-    "check:dependency-sources": "node scripts/check-dependency-sources.mjs"
+    "check:dependency-sources": "node scripts/check-dependency-sources.mjs",
+    "config:verify-prod": "npm run build && node scripts/verify-prod-env.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
