@@ -13,7 +13,8 @@ test('Vercel entrypoint serves the shared Hono app with development memory stora
     UPSTREAM_OIDC_CLIENT_SECRET: process.env.UPSTREAM_OIDC_CLIENT_SECRET,
     AUTH_SESSION_SECRET: process.env.AUTH_SESSION_SECRET,
     AUTH_SIGNING_PRIVATE_KEY: process.env.AUTH_SIGNING_PRIVATE_KEY,
-    AUTH_STORAGE: process.env.AUTH_STORAGE
+    AUTH_STORAGE: process.env.AUTH_STORAGE,
+    AUTH_COOKIE_NAME: process.env.AUTH_COOKIE_NAME
   };
   Object.assign(process.env, {
     NODE_ENV: 'development',
@@ -23,7 +24,8 @@ test('Vercel entrypoint serves the shared Hono app with development memory stora
     UPSTREAM_OIDC_CLIENT_SECRET: 'test-upstream-secret',
     AUTH_SESSION_SECRET: randomBytes(32).toString('base64url'),
     AUTH_SIGNING_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
-    AUTH_STORAGE: 'memory'
+    AUTH_STORAGE: 'memory',
+    AUTH_COOKIE_NAME: '__Host-pcss-auth-session'
   });
 
   try {

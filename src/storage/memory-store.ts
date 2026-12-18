@@ -1,6 +1,7 @@
 import { newToken } from './crypto.js';
 import type { AuthorizationCode, AuthorizationFlow, Client, ClientAuditAction, NewClient, Session, Store, User } from './store.js';
 import { hashToken } from './crypto.js';
+import { developmentClients } from './dev-clients.js';
 
 function deleteExpiredEntries<T extends { expiresAt: number }>(
   entries: Map<string, T>,
@@ -30,15 +31,8 @@ export class MemoryStore implements Store {
   private rateLimitWindows = new Map<string, { requestCount: number; expiresAt: number }>();
   readonly auditEvents: Array<{ action: ClientAuditAction; actor: string; clientId: string }> = [];
 
-  constructor() {
-    this.clients.set('robotics', {
-      clientId: 'robotics',
-      displayName: 'Robotics (local development)',
-      clientSecrets: [{ hash: hashToken('local-client-secret') }],
-      redirectUris: ['http://localhost:3000/api/auth/callback'],
-      logoutUris: ['http://localhost:3000/'],
-      enabled: true
-    });
+  constructor(origin = 'http://localhost:4000') {
+    for (const client of developmentClients(origin)) this.clients.set(client.clientId, client);
   }
 
   async initialize() {}

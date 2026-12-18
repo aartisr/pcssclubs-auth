@@ -3,14 +3,19 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import type { AuthConfig } from './config.js';
-import { decryptSecret, encryptSecret, hashRateLimitKey, hashToken, isValidPkceChallenge, isValidPkceVerifier, newToken, pkceS256Challenge, verifySecretHash } from './storage/crypto.js';
+import { decryptSecret, encryptSecret, hashToken, isValidPkceChallenge, newToken, verifySecretHash } from './storage/crypto.js';
+import { exchangeAuthorizationCode } from './token-exchange.js';
+import { mountLab } from './lab/routes.js';
+import { rateLimitRetryAfter } from './http/rate-limit.js';
+import { singleParameter } from './http/parameters.js';
+import type { ClientAddressResolver } from './http/client-address.js';
+import { registeredRedirect, registeredLogout } from './clients/registration.js';
 import type { Store, User } from './storage/store.js';
 import type { TokenService } from './tokens/token-service.js';
 import type { UpstreamOidc } from './oidc/upstream.js';
 
 const flowLifetimeMs = 5 * 60_000;
 const codeLifetimeMs = 60_000;
-const rateLimitWindowMs = 60_000;
 const rateLimits = {
   authorize: 120,
   callback: 60,
@@ -30,7 +35,7 @@ const operationLabels = new Map([
   ['GET /internal/cleanup', 'maintenance']
 ]);
 type RateLimitRoute = keyof typeof rateLimits;
-export type ClientAddressResolver = (context: Context) => string;
+export type { ClientAddressResolver } from './http/client-address.js';
 
 function isValidOpaqueValue(value: string) {
   return value.length > 0 && value.length <= 512 && !/[\u0000-\u001f\u007f]/.test(value);
@@ -43,31 +48,18 @@ async function checkRateLimit(
   resolveClientAddress: ClientAddressResolver,
   route: RateLimitRoute
 ) {
-  const clientAddress = resolveClientAddress(context);
-  if (!clientAddress || clientAddress.length > 128) throw new Error('Client address resolver returned an invalid address.');
-  const bucketHash = hashRateLimitKey(`${route}:${clientAddress}`, config.sessionKey);
-  const counter = await store.incrementRateLimit(bucketHash, rateLimitWindowMs);
-  if (counter.count <= rateLimits[route]) return null;
+  const retryAfter = await rateLimitRetryAfter(context, store, config, resolveClientAddress, route, rateLimits[route]);
+  if (retryAfter === null) return null;
 
-  context.header('Retry-After', String(counter.retryAfterSeconds));
+  context.header('Retry-After', String(retryAfter));
   context.header('Cache-Control', 'no-store');
   return context.json({ error: 'rate_limit_exceeded' }, 429);
-}
-
-function getSingleParameter(params: URLSearchParams, name: string) {
-  const values = params.getAll(name);
-  return values.length === 1 ? values[0] : null;
 }
 
 function parseScopes(value: string | null) {
   const scopes = value?.trim().split(/\s+/).filter(Boolean) ?? ['openid'];
   if (!scopes.includes('openid') || new Set(scopes).size !== scopes.length || scopes.some(scope => !allowedScopes.has(scope))) return null;
   return scopes;
-}
-
-function getAuthorizeParameter(params: URLSearchParams, name: string) {
-  const values = params.getAll(name);
-  return values.length === 1 ? values[0] : null;
 }
 
 async function createCodeRedirect(
@@ -100,15 +92,6 @@ function isEmailAllowed(email: string | undefined, verified: boolean, allowedDom
   return allowedDomains.includes(email.slice(separator + 1).toLowerCase());
 }
 
-function isValidClientSecret(secret: string, hashes: { hash: string; expiresAt?: number }[]) {
-  let valid = false;
-  for (const candidate of hashes) {
-    const matches = verifySecretHash(secret, candidate.hash);
-    valid = valid || (matches && (candidate.expiresAt === undefined || candidate.expiresAt > Date.now()));
-  }
-  return valid;
-}
-
 export function createApp(
   config: AuthConfig,
   store: Store,
@@ -139,6 +122,10 @@ export function createApp(
       c.header('Pragma', 'no-cache');
       return c.json({ error: 'request_too_large' }, 413);
     }
+  }));
+  app.use('/lab/*', bodyLimit({
+    maxSize: 8 * 1024,
+    onError: c => c.json({ error: 'request_too_large' }, 413)
   }));
   app.use('/callback', async (c, next) => {
     await next();
@@ -215,21 +202,21 @@ export function createApp(
     const limited = await checkRateLimit(c, store, config, resolveClientAddress, 'authorize');
     if (limited) return limited;
     const url = new URL(c.req.url);
-    const clientId = getAuthorizeParameter(url.searchParams, 'client_id') ?? '';
-    const redirectUri = getAuthorizeParameter(url.searchParams, 'redirect_uri') ?? '';
+    const clientId = singleParameter(url.searchParams, 'client_id') ?? '';
+    const redirectUri = singleParameter(url.searchParams, 'redirect_uri') ?? '';
     const client = await store.getClient(clientId);
-    if (!client || !client.enabled || !client.redirectUris.includes(redirectUri)) {
+    if (!client?.enabled || !registeredRedirect(client, redirectUri)) {
       return c.json({ error: 'invalid_client_or_redirect_uri' }, 400);
     }
 
-    const clientState = getAuthorizeParameter(url.searchParams, 'state') ?? '';
-    const downstreamNonce = getAuthorizeParameter(url.searchParams, 'nonce') ?? '';
-    const responseType = getAuthorizeParameter(url.searchParams, 'response_type');
-    const challenge = getAuthorizeParameter(url.searchParams, 'code_challenge') ?? '';
-    const challengeMethod = getAuthorizeParameter(url.searchParams, 'code_challenge_method');
+    const clientState = singleParameter(url.searchParams, 'state') ?? '';
+    const downstreamNonce = singleParameter(url.searchParams, 'nonce') ?? '';
+    const responseType = singleParameter(url.searchParams, 'response_type');
+    const challenge = singleParameter(url.searchParams, 'code_challenge') ?? '';
+    const challengeMethod = singleParameter(url.searchParams, 'code_challenge_method');
     const scopeParameters = url.searchParams.getAll('scope');
     const scopes = scopeParameters.length > 1 ? null : parseScopes(scopeParameters[0] ?? null);
-    const prompt = getAuthorizeParameter(url.searchParams, 'prompt');
+    const prompt = singleParameter(url.searchParams, 'prompt');
     if (!isValidOpaqueValue(clientState) || !isValidOpaqueValue(downstreamNonce)
       || responseType !== 'code' || challengeMethod !== 'S256' || !isValidPkceChallenge(challenge) || !scopes
       || (url.searchParams.has('prompt') && prompt !== 'login')) {
@@ -326,37 +313,14 @@ export function createApp(
       return c.json({ error: 'invalid_request' }, 400);
     }
     const params = new URLSearchParams(await c.req.text());
-    const grantType = getSingleParameter(params, 'grant_type');
-    const clientId = getSingleParameter(params, 'client_id');
-    const clientSecret = getSingleParameter(params, 'client_secret');
-    const codeValue = getSingleParameter(params, 'code');
-    const redirectUri = getSingleParameter(params, 'redirect_uri');
-    const verifier = getSingleParameter(params, 'code_verifier');
-    if (grantType !== 'authorization_code' || !clientId || !clientSecret || !codeValue || !redirectUri
-      || !verifier || !isValidPkceVerifier(verifier)) {
-      return c.json({ error: 'invalid_request' }, 400);
-    }
-
-    const client = await store.getClient(clientId);
-    if (!client || !client.enabled || !isValidClientSecret(clientSecret, client.clientSecrets)) {
-      return c.json({ error: 'invalid_client' }, 401);
-    }
-
-    const code = await store.consumeCode(
-      hashToken(codeValue),
-      clientId,
-      redirectUri,
-      pkceS256Challenge(verifier)
-    );
-    if (!code) return c.json({ error: 'invalid_grant' }, 400);
-    const user = await store.getUserById(code.userId);
-    if (!user || user.disabled) return c.json({ error: 'invalid_grant' }, 400);
-
-    const [accessToken, idToken] = await Promise.all([
-      tokens.issueAccessToken({ user, scopes: code.scopes }),
-      tokens.issueIdToken({ clientId, user, nonce: code.nonce, scopes: code.scopes })
-    ]);
-    return c.json({ access_token: accessToken, token_type: 'Bearer', expires_in: 300, id_token: idToken });
+    const grantType = singleParameter(params, 'grant_type');
+    const clientId = singleParameter(params, 'client_id');
+    const clientSecret = singleParameter(params, 'client_secret');
+    const codeValue = singleParameter(params, 'code');
+    const redirectUri = singleParameter(params, 'redirect_uri');
+    const verifier = singleParameter(params, 'code_verifier');
+    const result = await exchangeAuthorizationCode({ grantType, clientId, clientSecret, code: codeValue, redirectUri, verifier }, store, tokens);
+    return c.json(result.body, result.status);
   });
 
   app.get('/userinfo', async c => {
@@ -396,9 +360,9 @@ export function createApp(
     const limited = await checkRateLimit(c, store, config, resolveClientAddress, 'logout');
     if (limited) return limited;
     const url = new URL(c.req.url);
-    const clientId = getAuthorizeParameter(url.searchParams, 'client_id');
-    const redirectUri = getAuthorizeParameter(url.searchParams, 'post_logout_redirect_uri');
-    const state = getAuthorizeParameter(url.searchParams, 'state');
+    const clientId = singleParameter(url.searchParams, 'client_id');
+    const redirectUri = singleParameter(url.searchParams, 'post_logout_redirect_uri');
+    const state = singleParameter(url.searchParams, 'state');
     if ((url.searchParams.has('client_id') && !clientId)
       || (url.searchParams.has('post_logout_redirect_uri') && !redirectUri)
       || (url.searchParams.has('state') && !state)
@@ -409,7 +373,7 @@ export function createApp(
 
     if (clientId && redirectUri) {
       const client = await store.getClient(clientId);
-      if (!client || !client.enabled || !client.logoutUris.includes(redirectUri)) {
+      if (!client?.enabled || !registeredLogout(client, redirectUri)) {
         return c.json({ error: 'invalid_client_or_post_logout_redirect_uri' }, 400);
       }
     }
@@ -430,5 +394,6 @@ export function createApp(
     return c.json({ ok: true });
   });
 
+  mountLab(app, config, store, tokens, resolveClientAddress);
   return app;
 }

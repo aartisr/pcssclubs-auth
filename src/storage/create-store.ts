@@ -9,7 +9,7 @@ export function createStore(config: AuthConfig): Store {
     if (config.NODE_ENV === 'production') {
       throw new Error('AUTH_STORAGE=memory is not permitted when NODE_ENV=production.');
     }
-    return new MemoryStore();
+    return new MemoryStore(config.origin);
   }
 
   if (!config.DATABASE_URL) {

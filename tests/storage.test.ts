@@ -4,6 +4,15 @@ import test from 'node:test';
 import { decryptSecret, encryptSecret, hashRateLimitKey, hashToken, newToken } from '../src/storage/crypto.js';
 import { MemoryStore } from '../src/storage/memory-store.js';
 
+test('memory store registers Robotics port 3010 separately from port 3000', async () => {
+  const store = new MemoryStore();
+  const robotics = await store.getClient('robotics-3010');
+  assert.deepEqual(robotics?.redirectUris, ['http://localhost:3010/api/auth/callback']);
+  assert.deepEqual(robotics?.logoutUris, ['http://localhost:3010/']);
+  assert.equal(robotics?.clientSecrets[0]?.hash, hashToken('local-robotics-3010-secret'));
+  assert.deepEqual((await store.getClient('robotics'))?.redirectUris, ['http://localhost:3000/api/auth/callback']);
+});
+
 test('memory store preserves disabled status on subsequent identity updates', async () => {
   const store = new MemoryStore();
   const disabledUser = await store.upsertUser({

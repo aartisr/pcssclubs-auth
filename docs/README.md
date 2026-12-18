@@ -1,5 +1,9 @@
 # PCSS Clubs Central Authentication
 
+For a detailed, practical guide to the central `pcss-clubs` portal, the independent Robotics site, and this broker, see [Using Pioneer Clubs with Robotics](USING-PCSS-CLUBS.md).
+
+For exact local and Vercel broker configuration, see [Configure PCSS Clubs Auth locally and on Vercel](VERCEL_SETUP.md).
+
 This project is a standalone authentication broker for the PCSS Clubs application family. It is intentionally independent from any individual club application and hosting provider.
 
 ## Design goals

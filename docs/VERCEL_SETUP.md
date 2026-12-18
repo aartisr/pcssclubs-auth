@@ -1,0 +1,147 @@
+# Configure PCSS Clubs Auth locally and on Vercel
+
+This runbook is for the broker in this repository. The intended production issuer is **`https://auth.pcssclubs.org`**. Its two intended relying applications are the portal at `https://pcssclubs.org` and the Robotics site at `https://pcssii.robotics.pcssclubs.org`. The broker runs on port 4000 locally. These hosts were selected for this deployment; DNS, Google callback registration, PostgreSQL, Vercel project settings, and relying-app code must still be verified before production sign-in works.
+
+## Architecture and exact callback URLs
+
+| Relationship | Local callback | Production callback |
+| --- | --- | --- |
+| Google Workspace → broker | `http://localhost:4000/callback` | `https://auth.pcssclubs.org/callback` |
+| Broker → portal | `http://localhost:3001/api/auth/callback` if portal runs on 3001 | `https://pcssclubs.org/api/auth/callback` |
+| Broker → Robotics | `http://localhost:3000/api/auth/callback` | `https://pcssii.robotics.pcssclubs.org/api/auth/callback` |
+
+Google is the broker's **upstream** provider. The portal and Robotics are **downstream** broker clients. Register the first row in the Google Cloud web client's Authorized redirect URIs. Register the second and third rows as broker client redirect URIs. URLs must match exactly, including scheme, host, port, and path. Use different Google web clients and broker secrets for development, Preview, and Production when possible.
+
+The portal and Robotics currently sign in directly to Google or their configured OIDC provider. Their existing code has not been switched to this broker. Completing the broker deployment alone will not produce shared sign-in. See [Using Pioneer Clubs with Robotics](USING-PCSS-CLUBS.md#what-integration-work-remains-for-shared-sign-in).
+
+## A. Local broker setup
+
+1. Use Node.js 22+, then install dependencies from the configured npm registry:
+
+   ```sh
+   cd /Users/rraviku2/kailasa/pcssclubs-auth
+   node --version
+   npm ci
+   ```
+
+2. Create an ignored `.env.local` from `.env.example` if one does not already exist. Do not overwrite an existing secret file. Set:
+
+   ```dotenv
+   NODE_ENV=development
+   AUTH_ORIGIN=http://localhost:4000
+   UPSTREAM_OIDC_ISSUER=https://accounts.google.com
+   UPSTREAM_OIDC_CLIENT_ID=YOUR_LOCAL_GOOGLE_WEB_CLIENT_ID
+   UPSTREAM_OIDC_CLIENT_SECRET=YOUR_LOCAL_GOOGLE_WEB_CLIENT_SECRET
+   AUTH_SESSION_SECRET=YOUR_UNIQUE_32_BYTE_BASE64URL_VALUE
+   AUTH_STORAGE=memory
+   AUTH_COOKIE_NAME=pcss-auth-session
+   AUTH_ALLOWED_EMAIL_DOMAINS=pioneercss.org
+   ```
+
+   Generate the session secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Existing shell variables take precedence over `.env.local`. Avoid carrying production variables into a local shell accidentally. The local file in this checkout has Google client ID and secret values, but their validity and registered callback have not been confirmed by a live sign-in. Keep the values private.
+
+3. In Google Cloud, open the web client represented by `UPSTREAM_OIDC_CLIENT_ID`. Confirm that its Authorized redirect URIs include `http://localhost:4000/callback`. If the existing web client only has the portal's `/api/auth/callback`, add the broker callback or create a separate development web client. Copy its ID and secret into the broker's `.env.local` through your normal secret management path. Do not put either value in a `VITE_` variable or Git.
+
+4. Start the broker and inspect non-secret endpoints:
+
+   ```sh
+   npm run dev
+   curl -fsS http://localhost:4000/health/ready
+   curl -fsS http://localhost:4000/.well-known/openid-configuration
+   curl -fsS http://localhost:4000/.well-known/jwks.json
+   ```
+
+   Discovery should name `http://localhost:4000` as issuer and advertise `/authorize`, `/oauth/token`, `/userinfo`, and JWKS. Health checks verify the process and configured store; they do not prove that Google sign-in or either app's broker integration works.
+
+5. The memory store includes **development-only** clients `robotics` on port 3000, `robotics-3010` on port 3010, and `auth-lab` on the broker origin. The Robotics app currently defaults to port 3010 and uses the second client. There is no portal fixture. These records reset on restart and must never be used in Preview or Production. The lab can exercise a broker-mediated Google sign-in when its upstream Google configuration is valid; a full browser login in either actual downstream app still requires that app to use the broker. Until the two apps are adapted, use the lab and automated flow tests to check the broker protocol and keep the apps' existing direct OIDC setup for their current sign-in.
+
+6. Run the repository checks:
+
+   ```sh
+   npm run typecheck
+   npm run build
+   node --import tsx --test tests/*.test.ts
+   ```
+
+   The direct Node test command is an alternative when `npm test` cannot create the `tsx` IPC socket in a restricted shell. A test suite run with local HTTP cookie settings must isolate them when exercising a simulated HTTPS Vercel request; `tests/vercel.test.ts` does so.
+
+## B. Prepare production dependencies
+
+### Google Workspace web client
+
+Confirm the exact web client that Production will use and register **`https://auth.pcssclubs.org/callback`**. Use `https://accounts.google.com` as `UPSTREAM_OIDC_ISSUER` for Google. Keep the production client ID and secret server side. Check its school Workspace audience, branding, and allowed users with the school administrator. The existing client may be for the portal rather than the broker; do not assume that the broker callback is already registered.
+
+### PostgreSQL
+
+Provision a dedicated PostgreSQL database for the broker, with backups and a tested restore path. Vercel no longer provisions new first-party Vercel Postgres databases; its Marketplace offers providers such as Neon, Supabase, and Aurora. Choose a provider and create **separate Production and Preview databases**. The application uses `pg`, so obtain a PostgreSQL connection URL compatible with `pg`; a provider's pooled URL is usually appropriate for serverless connections. Set `DATABASE_POOL_MAX=1` initially per function instance and increase only after measuring provider connection limits and latency. Set the chosen Production URL as `DATABASE_URL` in Vercel's **Production** environment, and a distinct Preview URL in Preview. Do not point local tests or Preview at Production.
+
+Run `npm run db:migrate` against the correct database **before** the first app deployment and after releases that add migrations. For Production, first take a provider-managed consistent backup and verify the restore procedure. Migration history is append-only; do not edit an applied migration file. The migration command reads `DATABASE_URL` from the process environment or an ignored `.env.local`. If pulling Vercel variables, use a temporary ignored file and inspect which environment was pulled before running migrations; do not overwrite this checkout's development `.env.local` with Production secrets by accident.
+
+### Signing and cron secrets
+
+Generate a stable PKCS#8 RSA private key of at least 2048 bits and store it in Vercel as `AUTH_SIGNING_PRIVATE_KEY`. For example, generate a 3072-bit key outside the Git checkout with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out /secure/path/pcss-auth-signing.pem` and transfer its PEM content through a secret manager. Do not regenerate it on every deployment. Generate separate 32-byte base64url values for `AUTH_SESSION_SECRET` and `CRON_SECRET`. Do not paste secrets into issues, logs, or this runbook. Use different values for Preview and Production. The broker's HTTPS cookie name defaults to `__Host-pcss-auth-session`; omit `AUTH_COOKIE_NAME` in Production rather than copying the local HTTP value.
+
+## C. Configure the Vercel project
+
+1. Install and authenticate the official Vercel CLI, or use the Vercel dashboard. Link **this** repository to a dedicated project. Set its root directory to this repo's root, framework to Hono, and Node runtime to 22.x. The checked-in `src/index.ts` is the Hono Vercel entrypoint, and `vercel.json` declares Hono and a daily cleanup route. The Node server in `src/node-server.ts` is for `npm run dev` or non-Vercel hosting.
+2. Add `auth.pcssclubs.org` as the Production domain for the broker project. Point the DNS records where Vercel instructs; confirm its certificate is valid and that the domain resolves to **this project**, not to the portal or Robotics project. Keep `AUTH_ORIGIN` exactly `https://auth.pcssclubs.org` without a trailing path.
+3. Set the following environment variables in the Vercel **Production** environment. Mark credentials and keys as sensitive/encrypted in the dashboard. Do not enter placeholder values.
+
+   | Variable | Production value |
+   | --- | --- |
+   | `NODE_ENV` | `production` (normally set by Vercel; verify) |
+   | `AUTH_ORIGIN` | `https://auth.pcssclubs.org` |
+   | `UPSTREAM_OIDC_ISSUER` | `https://accounts.google.com` |
+   | `UPSTREAM_OIDC_CLIENT_ID` | Production Google broker web client ID |
+   | `UPSTREAM_OIDC_CLIENT_SECRET` | Matching Google client secret |
+   | `AUTH_SESSION_SECRET` | Fresh 32-byte base64url secret |
+   | `AUTH_STORAGE` | `postgres` |
+   | `DATABASE_URL` | Production PostgreSQL connection URL |
+   | `DATABASE_POOL_MAX` | `1` to start |
+   | `AUTH_SIGNING_PRIVATE_KEY` | Stable PKCS#8 RSA private key PEM |
+   | `CRON_SECRET` | Fresh random value of at least 32 characters |
+   | `AUTH_ALLOWED_EMAIL_DOMAINS` | `pioneercss.org` if verified school email is required |
+   | `AUTH_LAB_ACCESS_KEY` | Optional 32+ character operator key that enables the Club Login Lab in production |
+   | `AUTH_LAB_CLIENT_SECRET` | Optional dedicated `auth-lab` client secret for the simulated club login |
+
+   Omit `AUTH_COOKIE_NAME` unless there is a specific reason to override the secure default. If set on HTTPS, it must start with `__Host-`. `AUTH_SIGNING_PREVIOUS_PRIVATE_KEYS` is only for a controlled signing-key rotation and should normally be absent. Set `AUTH_ADMIN_ACTOR` for migration/client administration jobs where an audit identity is needed; it is not required by the request runtime.
+
+   The optional [Club Login Lab](CLUB_LOGIN_LAB.md) stays hidden until `AUTH_LAB_ACCESS_KEY` is configured. Its full simulation also needs a separately provisioned `auth-lab` client and `AUTH_LAB_CLIENT_SECRET`; do not reuse a portal or Robotics client secret.
+
+4. Configure Preview separately: a Preview broker origin that exactly matches a stable Preview host, its own Google web client/callback, Preview PostgreSQL, session secret, signing key, and cron secret. Arbitrary Vercel preview URLs cannot all share one exact OIDC callback. Leave interactive Preview login disabled until a stable Preview domain and client registration exist. Vercel's checked-in `crons` entry runs for Production; test cleanup manually in Preview if needed.
+5. Build and deploy a Preview, inspect deployment logs, then deploy Production once dependencies and migrations are ready. A missing/invalid setting or unavailable database should fail readiness rather than silently falling back to memory. Vercel Cron calls `/internal/cleanup` daily at `03:17 UTC` with `Authorization: Bearer $CRON_SECRET`; ensure the Production secret is present and check the scheduled invocation. Cron Jobs remain supported, though Vercel labels them a legacy feature for new scheduled work.
+
+No Vercel CLI is installed or linked in this checkout, and production project settings have not been verified here. Project creation, DNS, variables, database provisioning, migration, and deployment still require Vercel access.
+
+## D. Register portal and Robotics as broker clients
+
+After PostgreSQL migrations, register each client against the **same environment's** broker database. The CLI prints each generated client secret once; store it in the respective application's server-side deployment secrets. Use a distinct client ID per app and environment.
+
+```sh
+npm run client:provision -- --client-id portal --display-name "Pioneer Clubs" \
+  --redirect-uri https://pcssclubs.org/api/auth/callback \
+  --logout-uri https://pcssclubs.org/
+
+npm run client:provision -- --client-id robotics --display-name "PCSS II Robotics" \
+  --redirect-uri https://pcssii.robotics.pcssclubs.org/api/auth/callback \
+  --logout-uri https://pcssii.robotics.pcssclubs.org/
+```
+
+These commands require `AUTH_STORAGE=postgres` and the Production `DATABASE_URL` in the process environment. Never use the local `local-client-secret` fixture in the database or deployments. For local persistent integration, create a **separate local database**, apply migrations, and provision local portal/Robotics callbacks, using the actual ports. If the central portal runs concurrently with Robotics, use portal port 3001; the Robotics app currently defaults to port 3010, so register that exact callback for local testing.
+
+The portal and Robotics apps need code changes before they can use these registrations. Both currently start OIDC against their configured upstream issuer and enforce their own user roles. Preserve their school-member and editor checks when switching to broker-issued identity. Test the complete login, token validation, logout, and denied-account flows in each app. Do not replace working direct-Google credentials in Production until those changes are reviewed and verified.
+
+## E. Production verification
+
+After deployment and DNS propagation, run:
+
+```sh
+curl -fsS https://auth.pcssclubs.org/health/live
+curl -fsS https://auth.pcssclubs.org/health/ready
+curl -fsS https://auth.pcssclubs.org/.well-known/openid-configuration
+curl -fsS https://auth.pcssclubs.org/.well-known/jwks.json
+```
+
+Check that discovery's `issuer` is exactly `https://auth.pcssclubs.org`, JWKS contains the expected public key, and `/health/ready` is successful with PostgreSQL. Call `/internal/cleanup` without a bearer token and expect `401`; check an authenticated scheduled call and its logs. Test an actual broker login and one-time code exchange through each adapted client. Confirm a non-editor may authenticate without getting edit access, and a session on one club app does not automatically expose the other's local data. Record the deployment, migration version, client IDs (never secrets), key ID, and rollback procedure in the operations log.
+
+See [Operations](OPERATIONS.md) for backup, migration, rotation, monitoring, and incident procedures. Vercel references: [Hono deployment](https://vercel.com/docs/frameworks/backend/hono), [Postgres Marketplace](https://vercel.com/docs/postgres), [Vercel CLI](https://vercel.com/docs/cli), and [Cron configuration](https://vercel.com/docs/project-configuration/vercel-json#crons).

@@ -21,7 +21,9 @@ const schema = z.object({
   AUTH_SESSION_TTL_SECONDS: z.coerce.number().int().min(300).max(86_400).default(28_800),
   AUTH_STORAGE: z.enum(['memory', 'postgres']).default('memory'),
   AUTH_COOKIE_NAME: z.string().min(1).optional(),
-  AUTH_ALLOWED_EMAIL_DOMAINS: z.string().optional()
+  AUTH_ALLOWED_EMAIL_DOMAINS: z.string().optional(),
+  AUTH_LAB_ACCESS_KEY: z.string().min(32).optional(),
+  AUTH_LAB_CLIENT_SECRET: z.string().min(16).optional()
 });
 
 export function readConfig(env = process.env) {

@@ -1,12 +1,13 @@
 import type { Hono } from 'hono';
-import { createApp, type ClientAddressResolver } from './app.js';
+import { createApp } from './app.js';
+import type { ClientAddressResolver } from './http/client-address.js';
 import type { AuthConfig } from './config.js';
 import { createUpstreamOidc, type UpstreamOidc } from './oidc/upstream.js';
 import { createStore } from './storage/create-store.js';
 import type { Store } from './storage/store.js';
 import { createTokenService, type TokenService } from './tokens/token-service.js';
 
-export type { ClientAddressResolver } from './app.js';
+export type { ClientAddressResolver } from './http/client-address.js';
 
 export type AuthService = {
   app: Hono;
