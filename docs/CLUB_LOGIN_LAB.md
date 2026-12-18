@@ -65,7 +65,7 @@ The lab receives the broker's validated configuration, store, token service, and
 ## Security and accessibility
 
 - The form uses native HTML inputs and sends club secrets only to the broker's `/lab/check` endpoint. The response never repeats a submitted secret. No browser JavaScript or third-party scripts run on the page.
-- Every lab response is `no-store`; the page has a restrictive Content Security Policy, no framing, and no referrer leakage. The unlock, check, and start actions check the request origin and use shared store rate limits.
+- Every lab response is `no-store`; the page has a restrictive Content Security Policy, no framing, and a `same-origin` referrer policy. That policy suppresses referrers sent to other sites while allowing the browser to send its real `Origin` on the lab's same-origin form posts. The unlock, check, and start actions check that origin and use shared store rate limits.
 - State and the PKCE verifier are stored in an encrypted, short-lived, HttpOnly cookie. The callback clears it, verifies state, exchanges the one-time code, then checks the signed ID token. Replaying a code fails.
 - The page uses labeled fields, visible focus, semantic result lists, sufficient status text beyond color, responsive layouts, and reduced-motion support.
 - Production access is deliberately opt-in. If `AUTH_LAB_ACCESS_KEY` is absent, `/lab` returns 404. Turn access off by removing the key and redeploying; rotate it if it is exposed.

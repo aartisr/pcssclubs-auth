@@ -2,6 +2,16 @@
 
 This runbook is for the broker in this repository. The intended production issuer is **`https://auth.pcssclubs.org`**. Its two intended relying applications are the portal at `https://pcssclubs.org` and the Robotics site at `https://pcssii.robotics.pcssclubs.org`. The broker runs on port 4000 locally. These hosts were selected for this deployment; DNS, Google callback registration, PostgreSQL, Vercel project settings, and relying-app code must still be verified before production sign-in works.
 
+## The path to a working login
+
+1. **Local broker:** Configure the development Google Web client and run the broker; use `/lab` to complete a simulated sign-in ([section A](#a-local-broker-setup)).
+2. **Production dependencies:** Prepare a separate Production Google Web client, a dedicated Neon Production branch, and stable secrets ([section B](#b-prepare-production-dependencies)).
+3. **Vercel deployment:** Set the Production environment variables, domain, and build settings; confirm migrations and readiness ([section C](#c-configure-the-vercel-project)).
+4. **Application integration:** Provision distinct portal and Robotics clients, then update each application to use the broker ([section D](#d-register-portal-and-robotics-as-broker-clients)).
+5. **Proof:** Check the public endpoints, lab flow, and a real sign-in in each integrated application ([section E](#e-production-verification)).
+
+The broker can pass its health checks while Google sign-in or a club application still fails. Treat each step above as a separate checkpoint. Keep Production credentials and Neon URLs in Vercel's encrypted environment settings; `.env.prod` is an ignored local preparation file and is **not** read by Vercel automatically.
+
 ## Architecture and exact callback URLs
 
 | Relationship | Local callback | Production callback |
@@ -12,7 +22,7 @@ This runbook is for the broker in this repository. The intended production issue
 
 Google is the broker's **upstream** provider. The portal and Robotics are **downstream** broker clients. Register the first row in the Google Cloud web client's Authorized redirect URIs. Register the second and third rows as broker client redirect URIs. URLs must match exactly, including scheme, host, port, and path. Use different Google web clients and broker secrets for development, Preview, and Production when possible.
 
-The portal and Robotics currently sign in directly to Google or their configured OIDC provider. Their existing code has not been switched to this broker. Completing the broker deployment alone will not produce shared sign-in. See [Using Pioneer Clubs with Robotics](USING-PCSS-CLUBS.md#what-integration-work-remains-for-shared-sign-in).
+The portal and Robotics currently sign in directly to Google or their configured OIDC provider. Their existing code has not been switched to this broker. Completing the broker deployment alone will not produce shared sign-in. Registering each application as a broker client and changing its OIDC configuration and callback handling are separate integration steps described in [section D](#d-register-portal-and-robotics-as-broker-clients).
 
 ## A. Local broker setup
 
@@ -38,7 +48,7 @@ The portal and Robotics currently sign in directly to Google or their configured
    AUTH_ALLOWED_EMAIL_DOMAINS=pioneercss.org
    ```
 
-   Generate the session secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Existing shell variables take precedence over `.env.local`. Avoid carrying production variables into a local shell accidentally. The local file in this checkout has Google client ID and secret values, but their validity and registered callback have not been confirmed by a live sign-in. Keep the values private.
+   Generate the session secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Existing shell variables take precedence over `.env.local`. Avoid carrying production variables into a local shell accidentally. Keep the values private. A successful health check does not establish that the Google credentials or registered callback work; use the [Club Login Lab](CLUB_LOGIN_LAB.md) for a browser sign-in check.
 
 3. In Google Cloud, open the web client represented by `UPSTREAM_OIDC_CLIENT_ID`. Confirm that its Authorized redirect URIs include `http://localhost:4000/callback`. If the existing web client only has the portal's `/api/auth/callback`, add the broker callback or create a separate development web client. Copy its ID and secret into the broker's `.env.local` through your normal secret management path. Do not put either value in a `VITE_` variable or Git.
 
@@ -60,10 +70,10 @@ The portal and Robotics currently sign in directly to Google or their configured
    ```sh
    npm run typecheck
    npm run build
-   node --import tsx --test tests/*.test.ts
+   npm test
    ```
 
-   The direct Node test command is an alternative when `npm test` cannot create the `tsx` IPC socket in a restricted shell. A test suite run with local HTTP cookie settings must isolate them when exercising a simulated HTTPS Vercel request; `tests/vercel.test.ts` does so.
+   If `npm test` cannot create the `tsx` IPC socket in a restricted shell, try `node --import tsx --test tests/*.test.ts` instead. These automated tests exercise isolated, mocked identity flows; the browser login in step 5 is still required to validate the actual Google client.
 
 ## B. Prepare production dependencies
 
@@ -131,7 +141,7 @@ Generate a stable PKCS#8 RSA private key of at least 2048 bits and store it in V
 
    Expect five migration versions and nine tables. Do not test the Preview deployment against the Production Neon branch.
 
-No Vercel CLI is installed or linked in this checkout, and production project settings have not been verified here. Project creation, DNS, variables, database provisioning, migration, and deployment still require Vercel access.
+These instructions describe the required project settings; verify the actual Vercel project, domain, variables, and deployment logs in your own environment. Do not infer that a successful local build means the deployed configuration is correct.
 
 ## D. Register portal and Robotics as broker clients
 

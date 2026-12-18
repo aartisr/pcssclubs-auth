@@ -6,6 +6,19 @@ PCSS Clubs Auth sits between club applications and the organization’s upstream
 
 This keeps authentication centralized without sharing application cookies, editor permissions, or application databases across club sites.
 
+## Start here
+
+| Your goal | Go to |
+|---|---|
+| Run the broker on your computer without a database | [Quick start](#quick-start) |
+| Check a club client ID, secret, and callback, then try a simulated sign-in | [Club Login Lab](docs/CLUB_LOGIN_LAB.md) |
+| Connect a development Neon database | [Neon local setup](docs/NEON_LOCAL_SETUP.md) |
+| Configure Google, Neon, and Vercel for Production | [Vercel setup](docs/VERCEL_SETUP.md) |
+| Determine whether a deployment is actually working | [Verify the production deployment](#verify-the-production-deployment) |
+| Operate or troubleshoot a deployed broker | [Operations runbook](docs/OPERATIONS.md) |
+
+**Current integration status:** This repository is the broker. Deploying it does not change the portal or Robotics login automatically. Each application must be registered as a broker client and updated to use the broker before a real login through that application can succeed. The Club Login Lab tests the broker's own sign-in flow using its dedicated test client; it does not create a session in a club application.
+
 ## What this service does
 
 - Delegates identity verification to an upstream OIDC provider.
@@ -39,51 +52,57 @@ Dependencies and the committed lockfile use the public npm registry. For local d
 
 ### 2. Create local configuration
 
-Create .env.local in the repository root:
+Copy `.env.example` to `.env.local` in the repository root if `.env.local` does not already exist. Keep the file out of Git. Fill its blank secret fields and verify these values:
 
-    NODE_ENV=development
-    AUTH_ORIGIN=http://localhost:4000
-    UPSTREAM_OIDC_ISSUER=https://identity.example.edu
-    UPSTREAM_OIDC_CLIENT_ID=your-local-broker-client-id
-    UPSTREAM_OIDC_CLIENT_SECRET=your-local-broker-client-secret
-    AUTH_SESSION_SECRET=replace-with-a-generated-secret
-    AUTH_STORAGE=memory
-    AUTH_COOKIE_NAME=pcss-auth-session
-    # Optional: AUTH_ALLOWED_EMAIL_DOMAINS=example.edu,partner.example
+On Windows PowerShell, the first-time copy is `if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }`; then open it with `notepad .env.local`. On macOS or Linux, use `cp -n .env.example .env.local` and your editor. Do not overwrite a file that already holds local credentials.
+
+```dotenv
+NODE_ENV=development
+AUTH_ORIGIN=http://localhost:4000
+UPSTREAM_OIDC_ISSUER=https://accounts.google.com
+UPSTREAM_OIDC_CLIENT_ID=YOUR_DEVELOPMENT_GOOGLE_WEB_CLIENT_ID
+UPSTREAM_OIDC_CLIENT_SECRET=YOUR_DEVELOPMENT_GOOGLE_WEB_CLIENT_SECRET
+AUTH_SESSION_SECRET=YOUR_GENERATED_32_BYTE_BASE64URL_SECRET
+AUTH_STORAGE=memory
+AUTH_COOKIE_NAME=pcss-auth-session
+AUTH_ALLOWED_EMAIL_DOMAINS=pioneercss.org
+```
 
 Generate a valid session secret:
 
     node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 
-Replace AUTH_SESSION_SECRET with the output. It must be exactly 32 random bytes encoded as base64url.
+Replace `AUTH_SESSION_SECRET` with the output. It must be exactly 32 random bytes encoded as base64url. Use a separate Google *Web application* client for the broker's development callback. Keep its secret in `.env.local`, not in a browser-exposed variable. Existing process environment variables take precedence over `.env.local`.
 
 ### 3. Register the broker with your OIDC provider
 
-The upstream provider must allow this callback URL:
+In the Google Web application client's **Authorized redirect URIs**, add this exact callback URL:
 
     http://localhost:4000/callback
 
-The issuer must expose standard OIDC discovery metadata. The broker uses that metadata to find the authorization endpoint, token endpoint, and JWKS.
+This is Google's return address *to the broker*. A club application's callback is a separate URL registered *with the broker*. The issuer must expose standard OIDC discovery metadata; the broker uses it to find the authorization endpoint, token endpoint, and JWKS.
 
 ### 4. Start and verify the service
 
     npm run dev
 
-The server listens on http://localhost:4000 by default. Override the port with PORT:
+The server listens on `http://localhost:4000` by default. To use another port, change `PORT` **and** `AUTH_ORIGIN` to the same port, and register the matching `/callback` URL with Google. For example, on macOS or Linux:
 
-    PORT=4100 npm run dev
+    PORT=4100 AUTH_ORIGIN=http://localhost:4100 npm run dev
 
-Verify the service:
+In a second terminal, verify the service:
 
     curl http://localhost:4000/health
     curl http://localhost:4000/health/live
     curl http://localhost:4000/health/ready
 
+On Windows PowerShell, use `curl.exe "http://localhost:4000/health/ready"` instead of the `curl` alias.
+
 Expected response:
 
     {"ok":true,"service":"pcssclubs-auth"}
 
-In-memory mode is development-only. It resets whenever the process restarts and must not be used in production.
+These responses prove that the broker process and its current store respond. They do not prove that the Google client ID, secret, or callback work. Open `http://localhost:4000/lab`, choose **Start simulated club login**, and complete Google sign-in for the next check. The lab uses its own development client; the [lab guide](docs/CLUB_LOGIN_LAB.md) explains how to check a specific club registration. In-memory mode is development-only; it resets whenever the process restarts and is rejected in production.
 
 ## Understand the login flow
 
@@ -256,7 +275,7 @@ The optional Vercel adapter is exported from src/index.ts. Production Vercel dep
 
 ### Verify the production deployment
 
-Run these checks from a network that can reach `auth.pcssclubs.org`. In Windows PowerShell, use `curl.exe` (not the `curl` alias) and paste the plain URL, without Markdown link syntax:
+Work through these checks in order. Each step proves more than the preceding one; stop at the first failure and use the troubleshooting table below. Run the commands from a network that can reach `auth.pcssclubs.org`. In Windows PowerShell, use `curl.exe` (not the `curl` alias) and paste the plain URL, without Markdown link syntax:
 
 ```powershell
 curl.exe -i "https://auth.pcssclubs.org/health/live"
@@ -265,11 +284,31 @@ curl.exe -i "https://auth.pcssclubs.org/.well-known/openid-configuration"
 curl.exe -i "https://auth.pcssclubs.org/.well-known/jwks.json"
 ```
 
-All four should return HTTP 200. Both health responses should contain `"ok":true`. `/health/live` shows that the function responds; `/health/ready` also checks the configured store and returns HTTP 503 with `"ok":false` when that check fails. The discovery document's `issuer` must be exactly `https://auth.pcssclubs.org`, and its `jwks_uri` must point to the broker's JWKS endpoint. JWKS should contain the broker's public signing key. A proxy or corporate security page is not a broker response; check the response headers and body if a request is blocked.
+| Check | Passing result | What it proves |
+|---|---|---|
+| `/health/live` | HTTP 200; `"ok":true` | The deployed function responds. |
+| `/health/ready` | HTTP 200; `"ok":true` | The function can reach its configured store. A failed store check returns HTTP 503 and `"ok":false`. |
+| OIDC discovery | HTTP 200; `issuer` is exactly `https://auth.pcssclubs.org`; `jwks_uri` points to this broker | The public OIDC metadata matches the intended production origin. |
+| JWKS | HTTP 200; `keys` contains the expected public signing key | Clients can obtain the broker's public key. |
+| Club Login Lab simulation, if enabled | Google returns to the broker and the lab reports a valid signed identity | The Google → broker → dedicated lab client path works. See [lab setup](docs/CLUB_LOGIN_LAB.md). |
+| Actual portal or club login | User returns to that application's callback and has the expected local session and permissions | That application's full integration works. |
 
-These URL checks do not prove that sign-in works. Complete a real login through a registered club application: start at the club site, authenticate with Google through the broker, return to the club callback, and confirm that the club creates a session for the expected user. Repeat for each integrated club application, including the central portal when its broker integration is ready. Check the Vercel deployment and function logs during the flow for callback, token-exchange, database, or configuration errors. Never paste client secrets, database URLs, tokens, or session cookies into an issue or chat.
+For the final check, start at each *integrated* application, authenticate with Google through the broker, return to its callback, and confirm that it creates a session for the expected user. Verify that a user without editor permission cannot edit. Check Vercel function logs during the flow for callback, token-exchange, database, or configuration errors. An application still configured for direct Google login does not exercise this broker.
 
 If the custom domain is unreachable, check its DNS and Vercel domain assignment, then run the same endpoint checks against the deployment's `*.vercel.app` URL. A response there tests the deployment, but the custom domain and exact OIDC issuer still need their own checks before production login is considered verified. See [Vercel setup](docs/VERCEL_SETUP.md) for the full production checklist.
+
+| Symptom | First place to check |
+|---|---|
+| `curl` in PowerShell asks for `Uri` or reports `Cannot find drive 'https'` | Run `curl.exe` with a quoted **plain URL** as shown above; do not paste `[text](url)` Markdown. |
+| HTTP 403 with a corporate proxy or Zscaler page | The proxy blocked the request. Retry from an allowed network or inspect the Vercel deployment URL and logs. Do not treat the proxy page as a broker response. |
+| `/health/live` fails or Vercel reports an invalid default export | Inspect deployment and function logs; confirm Vercel built this repo with `src/index.ts` as its Hono entrypoint. |
+| `/health/live` passes but `/health/ready` returns 503 | Check the Production `AUTH_STORAGE`, `DATABASE_URL`, Neon branch, and database access; inspect the readiness error in Vercel logs. |
+| Vercel build fails during migration or Neon verification | Check that `DATABASE_DIRECT_URL` is the direct URL and `DATABASE_URL` is the pooled URL for the same branch/database, then inspect the exact build error. |
+| Google reports `redirect_uri_mismatch` | Add exactly `https://auth.pcssclubs.org/callback` to the **Production Google Web application client's** Authorized redirect URIs. |
+| Lab unlock returns `{"error":"invalid_origin"}` | Confirm the browser is at `https://auth.pcssclubs.org/lab` and the response uses `Referrer-Policy: same-origin`. Older deployments with `no-referrer` can send `Origin: null` on the unlock form; deploy the current version. |
+| Lab succeeds but a club login fails | Check that club's broker registration, exact callback URL, client secret, PKCE/token exchange, and local session handling. |
+
+Never paste client secrets, database URLs, tokens, or session cookies into an issue or chat. Share HTTP status codes, non-secret response bodies, and redacted log errors when asking for help.
 
 ## Security and operations
 

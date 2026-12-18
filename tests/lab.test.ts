@@ -122,9 +122,11 @@ test('lab requires an access key when configured and never accepts cross-origin 
   const app = createApp(config, store, upstream, await createTokenService(config), () => '127.0.0.1');
   const landing = await app.request('/lab');
   assert.match(await landing.text(), /Unlock the lab/);
+  assert.equal(landing.headers.get('referrer-policy'), 'same-origin');
   const body = new URLSearchParams({ access_key: 'A'.repeat(32) });
   const post = (origin: string) => app.request('/lab/unlock', { method: 'POST', headers: { origin, 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString() });
   assert.equal((await post('https://evil.example.test')).status, 403);
+  assert.equal((await post('null')).status, 403);
   const unlocked = await post(config.origin);
   assert.equal(unlocked.status, 303);
   assert.match(unlocked.headers.get('set-cookie') ?? '', /HttpOnly/);

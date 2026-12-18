@@ -111,7 +111,10 @@ function document(config: AuthConfig, view: LabView, locked: boolean, ready: boo
 export async function renderLabPage(c: Context, config: AuthConfig, store: Store, view: LabView = {}, status: 200 | 400 | 401 | 429 = 200) {
   c.header('Cache-Control', 'no-store');
   c.header('Pragma', 'no-cache');
-  c.header('Referrer-Policy', 'no-referrer');
+  // Native form POSTs can send Origin: null under no-referrer, breaking the
+  // exact-origin CSRF check. same-origin retains the origin on local form posts
+  // while suppressing the referrer on cross-origin requests.
+  c.header('Referrer-Policy', 'same-origin');
   c.header('X-Content-Type-Options', 'nosniff');
   c.header('X-Frame-Options', 'DENY');
   c.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");

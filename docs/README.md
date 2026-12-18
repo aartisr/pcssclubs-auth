@@ -1,8 +1,6 @@
 # PCSS Clubs Central Authentication
 
-For a detailed, practical guide to the central `pcss-clubs` portal, the independent Robotics site, and this broker, see [Using Pioneer Clubs with Robotics](USING-PCSS-CLUBS.md).
-
-For exact local and Vercel broker configuration, see [Configure PCSS Clubs Auth locally and on Vercel](VERCEL_SETUP.md).
+For a first run and a map of the guides, begin with the [repository README](../README.md#start-here). For exact local and Vercel broker configuration, use [Vercel setup](VERCEL_SETUP.md). This page explains the broker's design and extension contracts.
 
 This project is a standalone authentication broker for the PCSS Clubs application family. It is intentionally independent from any individual club application and hosting provider.
 
@@ -200,14 +198,7 @@ A real Vercel deployment must set `AUTH_STORAGE=postgres` and use a durable Post
 
 Before deploying, configure Vercel environment variables for `AUTH_ORIGIN` (the stable public broker URL), `UPSTREAM_OIDC_ISSUER`, `UPSTREAM_OIDC_CLIENT_ID`, `UPSTREAM_OIDC_CLIENT_SECRET`, `AUTH_SESSION_SECRET`, `AUTH_STORAGE=postgres`, `DATABASE_URL`, and a stable `AUTH_SIGNING_PRIVATE_KEY`. Set `CRON_SECRET` to a random base64url secret of at least 32 characters so the scheduled cleanup endpoint can authenticate. Keep secret values in Vercel's encrypted environment-variable settings; never put them in source or `vercel.json`.
 
-For Vercel, apply database migrations before the first deployment and after releases that add migrations:
-
-```bash
-vercel link
-vercel env pull .env.local
-npm run db:migrate
-vercel dev
-```
+The checked-in [`vercel.json`](../vercel.json) Build Command applies migrations against `DATABASE_DIRECT_URL` and verifies the Neon schema before each deployment. Configure the pooled `DATABASE_URL` and matching direct `DATABASE_DIRECT_URL` in the correct Vercel environment before deploying. Inspect the build logs for migration and schema-verification success. Do not pull Production variables into a development `.env.local` or run local migration commands against Production accidentally. Follow the [Vercel setup runbook](VERCEL_SETUP.md) for the full sequence.
 
 Use an isolated Preview database and provider credentials for preview deployments. Verify `/health/ready`, the OIDC discovery document, and a complete login/token flow before promoting to Production. Be aware that Vercel's first deployment may target Production; configure production variables and the production database deliberately before deploying. The Vercel Cron configuration runs bounded expired-record cleanup daily; if the selected Vercel plan does not support the configured schedule, use an external scheduler to call `GET /internal/cleanup` with `Authorization: Bearer $CRON_SECRET`.
 
