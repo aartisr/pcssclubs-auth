@@ -1,0 +1,45 @@
+import { Pool } from 'pg';
+import { loadEnvironment, readConfig, readMigrationDatabaseUrl } from '../dist/config.js';
+import { PostgresStore } from '../dist/storage/postgres/store.js';
+
+loadEnvironment();
+
+const config = readConfig();
+if (config.AUTH_STORAGE !== 'postgres') throw new Error('Set AUTH_STORAGE=postgres before verifying Neon.');
+
+const runtimeUrl = new URL(config.DATABASE_URL);
+const directUrl = new URL(readMigrationDatabaseUrl());
+if (!runtimeUrl.hostname.endsWith('.neon.tech') || !runtimeUrl.hostname.includes('-pooler.')) {
+  throw new Error('DATABASE_URL must be the pooled URL of a Neon development branch.');
+}
+if (!directUrl.hostname.endsWith('.neon.tech') || directUrl.hostname.includes('-pooler.')) {
+  throw new Error('DATABASE_DIRECT_URL must be the direct URL of that Neon branch.');
+}
+
+async function probe(label, connectionString) {
+  const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 10_000 });
+  try {
+    const result = await pool.query(`SELECT current_database() AS database,
+      (SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()) AS tls`);
+    const row = result.rows[0];
+    if (!row?.tls) throw new Error(`${label} connection is not using TLS.`);
+    console.log(`${label}: connected to ${row.database} over TLS`);
+    return row.database;
+  } finally {
+    await pool.end();
+  }
+}
+
+const directDatabase = await probe('Direct migration connection', directUrl.href);
+const runtimeDatabase = await probe('Pooled runtime connection', runtimeUrl.href);
+if (directDatabase !== runtimeDatabase) throw new Error('Direct and pooled URLs selected different databases.');
+
+const pool = new Pool({ connectionString: runtimeUrl.href, max: 1, connectionTimeoutMillis: 10_000 });
+const store = new PostgresStore(pool);
+try {
+  await store.initialize();
+  await store.checkHealth();
+  console.log('Broker schema: all required migrations are applied; readiness query passed.');
+} finally {
+  await store.close();
+}

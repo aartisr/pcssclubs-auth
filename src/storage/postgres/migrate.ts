@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { Pool } from 'pg';
-import { loadEnvironment, readDatabaseUrl } from '../../config.js';
+import { loadEnvironment, readMigrationDatabaseUrl } from '../../config.js';
 
 const migrations = [
   { version: '001_initial', path: new URL('../../../migrations/001_initial.sql', import.meta.url) },
@@ -12,7 +12,7 @@ const migrations = [
 
 async function migrate() {
   const pool = new Pool({
-    connectionString: readDatabaseUrl(),
+    connectionString: readMigrationDatabaseUrl(),
     max: 1,
     connectionTimeoutMillis: 5_000,
     application_name: 'pcssclubs-auth-migrations'

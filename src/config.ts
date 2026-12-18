@@ -17,6 +17,7 @@ const schema = z.object({
   AUTH_SIGNING_PREVIOUS_PRIVATE_KEYS: z.string().optional(),
   CRON_SECRET: z.string().min(32).optional(),
   DATABASE_URL: z.string().url().optional(),
+  DATABASE_DIRECT_URL: z.string().url().optional(),
   DATABASE_POOL_MAX: z.coerce.number().int().positive().max(100).default(10),
   AUTH_SESSION_TTL_SECONDS: z.coerce.number().int().min(300).max(86_400).default(28_800),
   AUTH_STORAGE: z.enum(['memory', 'postgres']).default('memory'),
@@ -51,6 +52,26 @@ export function readConfig(env = process.env) {
 
 export function readDatabaseUrl(env = process.env) {
   return z.string().url().parse(env.DATABASE_URL);
+}
+
+/** Migrations need a direct Neon connection; the runtime can use its pooler. */
+export function readMigrationDatabaseUrl(env = process.env) {
+  const runtime = new URL(readDatabaseUrl(env));
+  const direct = env.DATABASE_DIRECT_URL ? new URL(z.string().url().parse(env.DATABASE_DIRECT_URL)) : null;
+  const selected = direct ?? runtime;
+  const isNeon = (url: URL) => url.hostname.endsWith('.neon.tech');
+  const isPooled = (url: URL) => url.hostname.includes('-pooler.');
+
+  if (isNeon(selected) && isPooled(selected)) {
+    throw new Error('Neon migrations require DATABASE_DIRECT_URL with a direct, non-pooler connection.');
+  }
+  if (isNeon(runtime) && direct) {
+    const expectedHost = runtime.hostname.replace(/-pooler(?=\.)/, '');
+    if (direct.hostname !== expectedHost || direct.pathname !== runtime.pathname) {
+      throw new Error('DATABASE_DIRECT_URL must point to the same Neon branch and database as DATABASE_URL.');
+    }
+  }
+  return selected.href;
 }
 
 export type AuthConfig = ReturnType<typeof readConfig>;

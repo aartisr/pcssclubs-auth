@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { promisify } from 'node:util';
-import { readConfig } from '../src/config.js';
+import { readConfig, readMigrationDatabaseUrl } from '../src/config.js';
 import { createStore } from '../src/storage/create-store.js';
 import { createTokenService } from '../src/tokens/token-service.js';
 import {
@@ -47,6 +47,22 @@ test('configuration rejects weak session secrets, insecure public origins, and P
     () => readConfig(validEnvironment({ AUTH_STORAGE: 'postgres' })),
     /DATABASE_URL/
   );
+});
+
+test('Neon migrations select a direct URL for the same branch and database', () => {
+  const runtime = 'postgresql://app:secret@ep-example-pooler.us-east-2.aws.neon.tech/pcss_auth?sslmode=require';
+  const direct = 'postgresql://admin:secret@ep-example.us-east-2.aws.neon.tech/pcss_auth?sslmode=require';
+  assert.equal(readMigrationDatabaseUrl({ DATABASE_URL: runtime, DATABASE_DIRECT_URL: direct }), direct);
+  assert.throws(() => readMigrationDatabaseUrl({ DATABASE_URL: runtime }), /DATABASE_DIRECT_URL/);
+  assert.throws(() => readMigrationDatabaseUrl({
+    DATABASE_URL: runtime,
+    DATABASE_DIRECT_URL: direct.replace('ep-example.', 'ep-other.')
+  }), /same Neon branch/);
+  assert.throws(() => readMigrationDatabaseUrl({
+    DATABASE_URL: runtime,
+    DATABASE_DIRECT_URL: direct.replace('/pcss_auth?', '/wrong_database?')
+  }), /same Neon branch/);
+  assert.equal(readMigrationDatabaseUrl({ DATABASE_URL: direct }), direct);
 });
 
 test('development memory initializes and PostgreSQL construction does not implicitly connect', async () => {

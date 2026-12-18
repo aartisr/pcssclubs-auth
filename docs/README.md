@@ -38,6 +38,8 @@ Dependencies and the committed lockfile use the public npm registry. Local devel
 
 For durable local development, set `AUTH_STORAGE=postgres`, `DATABASE_URL`, and `AUTH_SIGNING_PRIVATE_KEY` in `.env.local`, then apply the schema before starting the service. Configure the signing key as a PKCS#8 PEM RSA private key of at least 2048 bits; production deployments must use a stable key from a secret manager. Memory mode generates an ephemeral key for local flow development.
 
+For Neon specifically, use a pooled runtime URL, a direct migration URL, and a separate direct test-branch URL as described in [local Neon setup](NEON_LOCAL_SETUP.md).
+
 ```bash
 npm run db:migrate
 npm run dev

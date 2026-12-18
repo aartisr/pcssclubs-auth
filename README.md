@@ -137,6 +137,7 @@ The service loads .env.local and then .env. Existing process environment variabl
 | NODE_ENV | development | Use production for deployed environments. |
 | AUTH_STORAGE | memory | memory for local development or postgres for durable storage. |
 | DATABASE_URL | — | PostgreSQL URL; required when AUTH_STORAGE=postgres. |
+| DATABASE_DIRECT_URL | — | Direct Neon URL for migrations; must target the same branch and database as the pooled runtime URL. |
 | DATABASE_POOL_MAX | 10 | Maximum PostgreSQL connections per process, from 1 to 100. |
 | PORT | 4000 | Node server port. |
 | AUTH_SESSION_TTL_SECONDS | 28800 | Session lifetime, from 300 to 86,400 seconds. |
