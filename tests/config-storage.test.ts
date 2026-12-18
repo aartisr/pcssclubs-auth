@@ -8,6 +8,7 @@ import test from 'node:test';
 import { promisify } from 'node:util';
 import { readConfig, readMigrationDatabaseUrl } from '../src/config.js';
 import { createStore } from '../src/storage/create-store.js';
+import { postgresConnectionUrl } from '../src/storage/postgres/connection-url.js';
 import { createTokenService } from '../src/tokens/token-service.js';
 import {
   hashRateLimitKey,
@@ -63,6 +64,15 @@ test('Neon migrations select a direct URL for the same branch and database', () 
     DATABASE_DIRECT_URL: direct.replace('/pcss_auth?', '/wrong_database?')
   }), /same Neon branch/);
   assert.equal(readMigrationDatabaseUrl({ DATABASE_URL: direct }), direct);
+});
+
+test('Neon connections explicitly verify TLS certificates and hostnames', () => {
+  const neon = 'postgresql://app:secret@ep-example-pooler.us-east-2.aws.neon.tech/db?sslmode=require';
+  const normalized = new URL(postgresConnectionUrl(neon));
+  assert.equal(normalized.searchParams.get('sslmode'), 'verify-full');
+  assert.equal(normalized.hostname, 'ep-example-pooler.us-east-2.aws.neon.tech');
+  const other = 'postgresql://app:secret@db.example.test/db?sslmode=require';
+  assert.equal(postgresConnectionUrl(other), other);
 });
 
 test('development memory initializes and PostgreSQL construction does not implicitly connect', async () => {

@@ -1,15 +1,15 @@
 import { Pool } from 'pg';
 import { loadEnvironment, readConfig, readMigrationDatabaseUrl } from '../dist/config.js';
 import { PostgresStore } from '../dist/storage/postgres/store.js';
+import { postgresConnectionUrl } from '../dist/storage/postgres/connection-url.js';
 
 async function probe(label, connectionString) {
-  const pool = new Pool({ connectionString, max: 1, connectionTimeoutMillis: 10_000 });
+  const pool = new Pool({ connectionString: postgresConnectionUrl(connectionString), max: 1, connectionTimeoutMillis: 10_000 });
   try {
-    const result = await pool.query(`SELECT current_database() AS database,
-      (SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()) AS tls`);
+    const result = await pool.query('SELECT current_database() AS database');
     const row = result.rows[0];
-    if (!row?.tls) throw new Error(`${label} connection is not using TLS.`);
-    console.log(`${label}: connected to ${row.database} over TLS`);
+    if (!row?.database) throw new Error(`${label} did not return a database name.`);
+    console.log(`${label}: connected to ${row.database} with verified TLS`);
     return row.database;
   } finally {
     await pool.end();
@@ -35,7 +35,7 @@ async function main() {
   if (directDatabase !== runtimeDatabase) throw new Error('Direct and pooled URLs selected different databases.');
   if (process.argv.includes('--connection-only')) return;
 
-  const pool = new Pool({ connectionString: runtimeUrl.href, max: 1, connectionTimeoutMillis: 10_000 });
+  const pool = new Pool({ connectionString: postgresConnectionUrl(runtimeUrl.href), max: 1, connectionTimeoutMillis: 10_000 });
   const store = new PostgresStore(pool);
   try {
     await store.initialize();

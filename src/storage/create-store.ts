@@ -2,6 +2,7 @@ import { Pool } from 'pg';
 import type { AuthConfig } from '../config.js';
 import { MemoryStore } from './memory-store.js';
 import { PostgresStore } from './postgres/store.js';
+import { postgresConnectionUrl } from './postgres/connection-url.js';
 import type { Store } from './store.js';
 
 export function createStore(config: AuthConfig): Store {
@@ -17,7 +18,7 @@ export function createStore(config: AuthConfig): Store {
   }
 
   const pool = new Pool({
-    connectionString: config.DATABASE_URL,
+    connectionString: postgresConnectionUrl(config.DATABASE_URL),
     max: config.DATABASE_POOL_MAX,
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
