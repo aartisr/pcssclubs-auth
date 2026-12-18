@@ -3,9 +3,7 @@ FROM node:22-bookworm-slim AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN --mount=type=secret,id=npmrc,target=/app/.npmrc \
-    --mount=type=secret,id=npmrc-user,target=/root/.npmrc \
-    npm ci
+RUN npm ci
 
 COPY tsconfig.json ./
 COPY src ./src

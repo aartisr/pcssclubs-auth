@@ -16,7 +16,7 @@ The portal and Robotics currently sign in directly to Google or their configured
 
 ## A. Local broker setup
 
-1. Use Node.js 22+, then install dependencies from the configured npm registry:
+1. Use Node.js 22+, then install dependencies from the public npm registry:
 
    ```sh
    cd /Users/rraviku2/kailasa/pcssclubs-auth
@@ -72,6 +72,8 @@ The portal and Robotics currently sign in directly to Google or their configured
 Confirm the exact web client that Production will use and register **`https://auth.pcssclubs.org/callback`**. Use `https://accounts.google.com` as `UPSTREAM_OIDC_ISSUER` for Google. Keep the production client ID and secret server side. Check its school Workspace audience, branding, and allowed users with the school administrator. The existing client may be for the portal rather than the broker; do not assume that the broker callback is already registered.
 
 ### PostgreSQL
+
+`AUTH_STORAGE=memory` is deliberately rejected when `NODE_ENV=production`. On Vercel, broker flows, one-time authorization codes, sessions, client registrations, and rate limits must survive requests landing on different function instances. Function-local memory cannot provide that guarantee. Do not set `NODE_ENV=development` on a Production deployment to bypass the guard. Use PostgreSQL for a working production broker; a Preview deployment can use memory only for non-authentication smoke checks, with no expectation that a sign-in flow will complete reliably.
 
 Provision a dedicated PostgreSQL database for the broker, with backups and a tested restore path. Vercel no longer provisions new first-party Vercel Postgres databases; its Marketplace offers providers such as Neon, Supabase, and Aurora. Choose a provider and create **separate Production and Preview databases**. The application uses `pg`, so obtain a PostgreSQL connection URL compatible with `pg`; a provider's pooled URL is usually appropriate for serverless connections. Set `DATABASE_POOL_MAX=1` initially per function instance and increase only after measuring provider connection limits and latency. Set the chosen Production URL as `DATABASE_URL` in Vercel's **Production** environment, and a distinct Preview URL in Preview. Do not point local tests or Preview at Production.
 

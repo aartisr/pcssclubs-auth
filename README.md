@@ -35,7 +35,7 @@ Install dependencies:
 
     npm ci
 
-The repository may use a corporate npm registry. Authenticate to that registry before running npm ci if your environment requires it.
+Dependencies are resolved from the public npm registry. No private package registry credentials are required.
 
 ### 2. Create local configuration
 

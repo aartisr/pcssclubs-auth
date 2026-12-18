@@ -34,7 +34,7 @@ export AUTH_SESSION_SECRET="$(node -e "console.log(require('node:crypto').random
 npm run dev
 ```
 
-Dependencies use the checked-in corporate npm registry configuration; authenticate to that registry before installing. The Node, Vercel, provisioning, and migration entrypoints explicitly load optional local environment files. Existing environment variables win over `.env.local`, which wins over `.env`. Importing configuration or the service factory does not load files or mutate the process environment.
+Dependencies use the public npm registry. The Node, Vercel, provisioning, and migration entrypoints explicitly load optional local environment files. Existing environment variables win over `.env.local`, which wins over `.env`. Importing configuration or the service factory does not load files or mutate the process environment.
 
 For durable local development, set `AUTH_STORAGE=postgres`, `DATABASE_URL`, and `AUTH_SIGNING_PRIVATE_KEY` in `.env.local`, then apply the schema before starting the service. Configure the signing key as a PKCS#8 PEM RSA private key of at least 2048 bits; production deployments must use a stable key from a secret manager. Memory mode generates an ephemeral key for local flow development.
 
@@ -185,7 +185,7 @@ docker run --rm -p 4000:4000 \
   pcssclubs-auth
 ```
 
-  The build reads the project registry configuration and npm credentials only from BuildKit secret mounts; `.npmrc` is excluded from the build context and neither file is copied into the image. Configure both secrets in CI for the corporate npm registry, build once, then deploy the resulting image to any compatible container host. Do not pass npm credentials as build arguments or bake them into the image.
+  The build installs dependencies from the public npm registry. `.npmrc` is excluded from the build context and is not copied into the image. Build once, then deploy the resulting image to any compatible container host.
 
   Supply application secrets through the hosting platform's secret manager rather than a checked-in file. The image includes migrations; run `node dist/storage/postgres/migrate.js` as a one-off release job before deploying an application version that requires a new migration. Configure the platform's readiness probe to `/health/ready` and liveness probe to `/health/live`.
 

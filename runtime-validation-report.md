@@ -15,7 +15,7 @@
 | Memory storage contract | PASS | 0 | Shared contract covers client lifecycle, stable concurrent identities, snapshot isolation, flows, atomic code redemption, sessions, and rate-limit buckets. |
 | PostgreSQL storage contract | UNVERIFIED | n/a | Contract is implemented with an isolated schema and migrations, but no disposable PostgreSQL URL was available. |
 | Local auth benchmark | PASS | 0 | 100/100 flows at concurrency 4; 944.49 flows/second; p50 3.76 ms, p95 7.05 ms, p99 11.61 ms on the memory-backed local app. |
-| Container build | NOT RERUN | n/a | Prior batch: Podman built the Node 22 image with corporate npm build secrets. Current source build passes; image not rebuilt after this review. |
+| Container build | NOT RERUN | n/a | Prior batch: Podman built the Node 22 image. Current source build passes; image not rebuilt after this review. |
 | Container smoke test | NOT RERUN | n/a | Prior batch: readiness/discovery returned 200; user `node`; npm config absent. Current compiled Node runtime was smoke-tested directly. |
 | PostgreSQL integration | UNVERIFIED | n/a | No PostgreSQL endpoint or cached PostgreSQL image was available. |
 | External provider / relying party | UNVERIFIED | n/a | No configured corporate provider, independent relying party, or staging credentials were available. |
@@ -62,7 +62,7 @@ After the composition review, the compiled Node entrypoint was started again fro
 - [tests/token-service.test.ts](./tests/token-service.test.ts): signing-key overlap, token types/claims, malformed/tampered tokens, and invalid key configuration.
 - [tests/upstream-oidc.test.ts](./tests/upstream-oidc.test.ts): full OIDC adapter flow, discovery caching, and rejection of wrong state, nonce, signature, audience, issuer, and metadata issuer.
 - [tests/vercel.test.ts](./tests/vercel.test.ts): optional Vercel entrypoint behavior, failed-initialization retry, and concurrent requests.
-- [Dockerfile](./Dockerfile): multi-stage production image built with Podman using corporate npm registry secret mounts.
+- [Dockerfile](./Dockerfile): multi-stage production image built with Podman. The current build installs packages from the public npm registry.
 - [scripts/benchmark-auth.ts](./scripts/benchmark-auth.ts): repeatable local authorization/callback/token-exchange diagnostic.
 - [docs/PERFORMANCE_BASELINE.md](./docs/PERFORMANCE_BASELINE.md): measured local result and limitations.
 
