@@ -34,7 +34,7 @@ export AUTH_SESSION_SECRET="$(node -e "console.log(require('node:crypto').random
 npm run dev
 ```
 
-Dependencies use the public npm registry. The Node, Vercel, provisioning, and migration entrypoints explicitly load optional local environment files. Existing environment variables win over `.env.local`, which wins over `.env`. Importing configuration or the service factory does not load files or mutate the process environment.
+Dependencies and the committed lockfile use the public npm registry. Local developers can opt into the ignored Optum Artifactory configuration described in [npm registry setup](NPM_REGISTRIES.md). The Node, Vercel, provisioning, and migration entrypoints explicitly load optional local environment files. Existing environment variables win over `.env.local`, which wins over `.env`. Importing configuration or the service factory does not load files or mutate the process environment.
 
 For durable local development, set `AUTH_STORAGE=postgres`, `DATABASE_URL`, and `AUTH_SIGNING_PRIVATE_KEY` in `.env.local`, then apply the schema before starting the service. Configure the signing key as a PKCS#8 PEM RSA private key of at least 2048 bits; production deployments must use a stable key from a secret manager. Memory mode generates an ephemeral key for local flow development.
 
@@ -167,10 +167,7 @@ Set `PORT` if the host assigns a port dynamically. The server binds to `0.0.0.0`
 The included [Dockerfile](../Dockerfile) builds a production image with development dependencies omitted and runs as the unprivileged `node` user:
 
 ```bash
-docker build \
-  --secret id=npmrc,src=.npmrc \
-  --secret id=npmrc-user,src="$HOME/.npmrc" \
-  -t pcssclubs-auth .
+docker build -t pcssclubs-auth .
 docker run --rm -p 4000:4000 \
   -e NODE_ENV=production \
   -e PORT=4000 \

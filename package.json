@@ -14,7 +14,8 @@
     "start": "node dist/node-server.js",
     "benchmark": "tsx scripts/benchmark-auth.ts",
     "test": "tsx --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit -p tsconfig.tests.json"
+    "typecheck": "tsc --noEmit -p tsconfig.tests.json",
+    "check:dependency-sources": "node scripts/check-dependency-sources.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

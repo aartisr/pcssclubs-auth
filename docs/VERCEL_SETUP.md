@@ -16,7 +16,7 @@ The portal and Robotics currently sign in directly to Google or their configured
 
 ## A. Local broker setup
 
-1. Use Node.js 22+, then install dependencies from the public npm registry:
+1. Use Node.js 22+, then install dependencies. The committed lockfile is public; local developers may optionally use the ignored Optum mirror described in [npm registry setup](NPM_REGISTRIES.md):
 
    ```sh
    cd /Users/rraviku2/kailasa/pcssclubs-auth
@@ -86,6 +86,7 @@ Generate a stable PKCS#8 RSA private key of at least 2048 bits and store it in V
 ## C. Configure the Vercel project
 
 1. Install and authenticate the official Vercel CLI, or use the Vercel dashboard. Link **this** repository to a dedicated project. Set its root directory to this repo's root, framework to Hono, and Node runtime to 22.x. The checked-in `src/index.ts` is the Hono Vercel entrypoint, and `vercel.json` declares Hono and a daily cleanup route. The Node server in `src/node-server.ts` is for `npm run dev` or non-Vercel hosting.
+   Use Vercel's default npm install command. The tracked package files reference only `registry.npmjs.org`. Do not configure an Artifactory `NPM_RC`, `NPM_CONFIG_REGISTRY`, or custom install command in the Vercel project.
 2. Add `auth.pcssclubs.org` as the Production domain for the broker project. Point the DNS records where Vercel instructs; confirm its certificate is valid and that the domain resolves to **this project**, not to the portal or Robotics project. Keep `AUTH_ORIGIN` exactly `https://auth.pcssclubs.org` without a trailing path.
 3. Set the following environment variables in the Vercel **Production** environment. Mark credentials and keys as sensitive/encrypted in the dashboard. Do not enter placeholder values.
 

@@ -35,7 +35,7 @@ Install dependencies:
 
     npm ci
 
-Dependencies are resolved from the public npm registry. No private package registry credentials are required.
+Dependencies and the committed lockfile use the public npm registry. For local development behind Optum's Artifactory, copy `.npmrc.local.example` to the ignored `.npmrc` and use your approved local npm credentials. See [npm registry setup](docs/NPM_REGISTRIES.md). Vercel and container builds use the public registry.
 
 ### 2. Create local configuration
 
@@ -247,9 +247,9 @@ For a Node host or container:
 
 The server binds to 0.0.0.0, handles SIGINT and SIGTERM, performs bounded cleanup periodically, and exposes /health/live and /health/ready for platform probes.
 
-The Docker image runs as the unprivileged node user. Build it with BuildKit-mounted npm credentials; do not copy credentials into the image:
+The Docker image runs as the unprivileged node user and installs dependencies from public npm:
 
-    docker build --secret id=npmrc,src=.npmrc --secret id=npmrc-user,src=$HOME/.npmrc -t pcssclubs-auth .
+    docker build -t pcssclubs-auth .
 
 The optional Vercel adapter is exported from src/index.ts. Production Vercel deployments must use PostgreSQL, a stable signing key, encrypted environment variables, and a scheduled authenticated call to /internal/cleanup. Use separate databases and provider credentials for Preview and Production.
 

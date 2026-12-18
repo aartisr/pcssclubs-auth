@@ -1,0 +1,7 @@
+# Optional local development only. Copy this file to .npmrc in the repo root.
+# .npmrc is ignored by Git and excluded from the container build context.
+# Keep authentication tokens out of this template and Git.
+registry=https://edgeinternal1uhg.optum.com/artifactory/api/npm/tenant-compass-npm-vir/
+# npm redirects registry.npmjs.org tarball URLs in package-lock.json to this
+# configured mirror during npm ci; the committed lockfile stays public.
+replace-registry-host=npmjs
