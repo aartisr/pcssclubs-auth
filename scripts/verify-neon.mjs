@@ -43,7 +43,7 @@ async function main() {
     const expectedTables = [
       'applications', 'users', 'authorization_codes', 'sessions',
       'authorization_flows', 'client_secrets', 'audit_events',
-      'rate_limit_windows', 'schema_migrations'
+      'rate_limit_windows', 'schema_migrations', 'client_registration_requests'
     ];
     const tables = await pool.query(
       `SELECT table_name FROM information_schema.tables
@@ -53,7 +53,7 @@ async function main() {
     const found = new Set(tables.rows.map(row => row.table_name));
     const missing = expectedTables.filter(name => !found.has(name));
     if (missing.length) throw new Error(`Broker schema is missing tables: ${missing.join(', ')}`);
-    console.log('Broker schema: all required migrations and nine tables are present; readiness query passed.');
+    console.log('Broker schema: all required migrations and ten tables are present; readiness query passed.');
   } finally {
     await store.close();
   }

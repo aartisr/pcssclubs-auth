@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import test, { type TestContext } from 'node:test';
 import { Pool } from 'pg';
@@ -53,6 +53,32 @@ async function registerStoreContractTests(context: TestContext, store: Store, na
     assert.equal((await store.getClient(clientId))?.enabled, false);
     await store.setClientEnabled(clientId, true, actor);
     assert.equal((await store.getClient(clientId))?.enabled, true);
+  });
+
+  await context.test('approved owner claims a client once and can rotate only their own secret', async () => {
+    const reviewer = await store.upsertUser({ issuer, subject: `reviewer-${namespace}`, email: `reviewer-${namespace}@example.test`, emailVerified: true, disabled: false });
+    const outsider = await store.upsertUser({ issuer, subject: `outsider-${namespace}`, email: `outsider-${namespace}@example.test`, emailVerified: true, disabled: false });
+    const request = {
+      id: randomUUID(), clientId: `club-request-${namespace}`, ownerUserId: user.id,
+      clubName: 'Robotics', campus: 'pcss2', advisorEmail: 'advisor@example.test',
+      redirectUri: 'https://robotics.example.test/api/auth/callback', logoutUri: 'https://robotics.example.test/'
+    };
+    await store.createClientRequest(request);
+    assert.equal((await store.listClientRequests(user.id))[0]?.status, 'pending');
+    assert.equal(await store.claimClientRequest(request.id, user.id, hashToken(newToken())), null);
+    assert.equal(await store.decideClientRequest(request.id, true, user.id), false);
+    assert.equal(await store.decideClientRequest(request.id, true, reviewer.id), true);
+    assert.equal((await store.listClientRequests(user.id))[0]?.status, 'approved');
+    assert.equal(await store.claimClientRequest(request.id, outsider.id, hashToken(newToken())), null);
+    const initialHash = hashToken(newToken());
+    const claimed = await store.claimClientRequest(request.id, user.id, initialHash);
+    assert.equal(claimed?.status, 'claimed');
+    assert.equal(await store.claimClientRequest(request.id, user.id, hashToken(newToken())), null);
+    assert.deepEqual((await store.getClient(request.clientId))?.redirectUris, [request.redirectUri]);
+    assert.equal(await store.rotateOwnedClientSecret(request.clientId, outsider.id, hashToken(newToken()), Date.now() + 60_000), false);
+    const nextHash = hashToken(newToken());
+    assert.equal(await store.rotateOwnedClientSecret(request.clientId, user.id, nextHash, Date.now() + 60_000), true);
+    assert.equal((await store.getClient(request.clientId))?.clientSecrets.some(secret => secret.hash === nextHash), true);
   });
 
   await context.test('identity upsert preserves disabled status and supports issuer-subject lookup', async () => {

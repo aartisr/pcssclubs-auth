@@ -2,12 +2,14 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { createApp } from '../src/broker-app.js';
+import { clientSecretMatches } from '../src/clients/credentials.js';
 import { readConfig } from '../src/config.js';
 import { MemoryStore } from '../src/storage/memory-store.js';
+import { hashToken, newToken } from '../src/storage/crypto.js';
 import { createTokenService } from '../src/tokens/token-service.js';
 import type { UpstreamOidc } from '../src/oidc/upstream.js';
 
-function setup(accessKey?: string) {
+function setup(accessKey?: string, adminKey?: string) {
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const config = readConfig({
     NODE_ENV: 'development',
@@ -18,7 +20,8 @@ function setup(accessKey?: string) {
     AUTH_SESSION_SECRET: randomBytes(32).toString('base64url'),
     AUTH_SIGNING_PRIVATE_KEY: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(),
     AUTH_STORAGE: 'memory',
-    AUTH_LAB_ACCESS_KEY: accessKey
+    AUTH_LAB_ACCESS_KEY: accessKey,
+    AUTH_CLIENT_ADMIN_KEY: adminKey
   });
   const store = new MemoryStore(config.origin);
   let upstreamState = '';
@@ -34,6 +37,13 @@ function setup(accessKey?: string) {
     }
   };
   return { config, store, upstream, upstreamState: () => upstreamState };
+}
+
+async function schoolSessionCookie(config: ReturnType<typeof readConfig>, store: MemoryStore) {
+  const user = await store.upsertUser({ issuer: config.UPSTREAM_OIDC_ISSUER, subject: `admin-${newToken()}`, email: 'admin@pioneercss.org', emailVerified: true, disabled: false });
+  const token = newToken();
+  await store.putSession({ hash: hashToken(token), userId: user.id, expiresAt: Date.now() + 60_000 });
+  return { cookie: `${config.AUTH_COOKIE_NAME}=${token}`, user };
 }
 
 test('lab checks registered club credentials and exact URLs without reflecting a secret', async () => {
@@ -142,6 +152,86 @@ test('lab requires an access key when configured and never accepts cross-origin 
   assert.match(await (await app.request('/lab', { headers: { cookie: `${cookie}; ${swappedResult}` } })).text(), /state expired or did not match/);
   config.AUTH_LAB_ACCESS_KEY = 'B'.repeat(32);
   assert.match(await (await app.request('/lab', { headers: { cookie } })).text(), /Unlock the lab/);
+});
+
+test('client administration requires a separate key and only shows a new secret once', async () => {
+  const { config, store, upstream } = setup('L'.repeat(32), 'A'.repeat(32));
+  config.allowedEmailDomains = ['pioneercss.org'];
+  const app = createApp(config, store, upstream, await createTokenService(config), () => '127.0.0.1');
+  const form = new URLSearchParams({
+    action: 'create', admin_key: 'A'.repeat(32), client_id: 'portal-prod',
+    display_name: 'Pioneer Clubs portal', redirect_uri: 'https://pcssclubs.org/api/auth/callback',
+    logout_uri: 'https://pcssclubs.org/'
+  });
+  const post = (body: URLSearchParams, cookie = '', origin = config.origin) => app.request('/lab/clients', {
+    method: 'POST', headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: body.toString()
+  });
+  assert.equal((await post(form)).status, 401);
+  const unlock = await app.request('/lab/unlock', {
+    method: 'POST', headers: { origin: config.origin, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ access_key: 'L'.repeat(32) }).toString()
+  });
+  const cookie = unlock.headers.get('set-cookie')?.split(';', 1)[0] ?? '';
+  assert.ok(cookie);
+  assert.equal((await post(form, cookie)).status, 401);
+  const school = await schoolSessionCookie(config, store);
+  const authorizedCookie = `${cookie}; ${school.cookie}`;
+  assert.equal((await post(form, authorizedCookie, 'https://evil.example.test')).status, 403);
+  const wrongKey = new URLSearchParams(form);
+  wrongKey.set('admin_key', 'wrong');
+  assert.equal((await post(wrongKey, authorizedCookie)).status, 401);
+  const created = await post(form, authorizedCookie);
+  assert.equal(created.status, 200);
+  assert.equal(created.headers.get('cache-control'), 'no-store');
+  const html = await created.text();
+  const secret = html.match(/pcss_[A-Za-z0-9_-]{43}/)?.[0];
+  assert.ok(secret);
+  assert.ok(clientSecretMatches(await store.getClient('portal-prod'), secret));
+  assert.ok(store.auditEvents.some(event => event.action === 'client.created' && event.actor === school.user.id));
+  assert.doesNotMatch(await (await app.request('/lab', { headers: { cookie } })).text(), new RegExp(secret));
+  const duplicate = await post(form, authorizedCookie);
+  assert.equal(duplicate.status, 400);
+  assert.doesNotMatch(await duplicate.text(), new RegExp(secret));
+});
+
+test('client administration rotates only after exact confirmation', async () => {
+  const { config, store, upstream } = setup('L'.repeat(32), 'A'.repeat(32));
+  config.allowedEmailDomains = ['pioneercss.org'];
+  await store.createClient({ clientId: 'portal-prod', displayName: 'Portal', redirectUris: ['https://pcssclubs.org/api/auth/callback'], logoutUris: ['https://pcssclubs.org/'], enabled: true, clientSecretHash: 'old-hash' }, 'test');
+  const app = createApp(config, store, upstream, await createTokenService(config), () => '127.0.0.1');
+  const unlock = await app.request('/lab/unlock', {
+    method: 'POST', headers: { origin: config.origin, 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ access_key: 'L'.repeat(32) }).toString()
+  });
+  const cookie = unlock.headers.get('set-cookie')?.split(';', 1)[0] ?? '';
+  const school = await schoolSessionCookie(config, store);
+  const authorizedCookie = `${cookie}; ${school.cookie}`;
+  const form = new URLSearchParams({ action: 'rotate', admin_key: 'A'.repeat(32), client_id: 'portal-prod', confirm_client_id: 'wrong' });
+  const post = () => app.request('/lab/clients', {
+    method: 'POST', headers: { origin: config.origin, cookie: authorizedCookie, 'content-type': 'application/x-www-form-urlencoded' }, body: form.toString()
+  });
+  assert.equal((await post()).status, 400);
+  form.set('confirm_client_id', 'portal-prod');
+  const rotated = await post();
+  assert.equal(rotated.status, 200);
+  const secret = (await rotated.text()).match(/pcss_[A-Za-z0-9_-]{43}/)?.[0];
+  assert.ok(secret);
+  assert.ok(clientSecretMatches(await store.getClient('portal-prod'), secret));
+  assert.ok(store.auditEvents.some(event => event.action === 'client.secret.rotated' && event.actor === school.user.id));
+  assert.doesNotMatch(await (await app.request('/lab', { headers: { cookie } })).text(), new RegExp(secret));
+});
+
+test('client administration is absent without its own key', async () => {
+  const { config, store, upstream } = setup();
+  const app = createApp(config, store, upstream, await createTokenService(config), () => '127.0.0.1');
+  assert.doesNotMatch(await (await app.request('/lab')).text(), /Issue a client secret/);
+  assert.equal((await app.request('/lab/clients', { method: 'POST', headers: { origin: config.origin } })).status, 404);
+  assert.throws(() => readConfig({
+    AUTH_ORIGIN: config.AUTH_ORIGIN, UPSTREAM_OIDC_ISSUER: config.UPSTREAM_OIDC_ISSUER,
+    UPSTREAM_OIDC_CLIENT_ID: config.UPSTREAM_OIDC_CLIENT_ID, UPSTREAM_OIDC_CLIENT_SECRET: config.UPSTREAM_OIDC_CLIENT_SECRET,
+    AUTH_SESSION_SECRET: config.AUTH_SESSION_SECRET,
+    AUTH_LAB_ACCESS_KEY: 'same'.repeat(8), AUTH_CLIENT_ADMIN_KEY: 'same'.repeat(8)
+  }), /must differ/);
 });
 
 test('lab is absent in production when no operator key is configured', async () => {

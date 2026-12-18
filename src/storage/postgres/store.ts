@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { newToken } from '../crypto.js';
-import type { AuthorizationCode, AuthorizationFlow, Client, NewClient, Session, Store, User } from '../store.js';
+import type { AuthorizationCode, AuthorizationFlow, Client, ClientRequest, NewClient, NewClientRequest, Session, Store, User } from '../store.js';
 
 type ClientRow = {
   client_id: string;
@@ -32,6 +32,24 @@ type CodeRow = {
   expires_at: Date;
   used_at: Date | null;
 };
+
+type ClientRequestRow = {
+  id: string; client_id: string; owner_user_id: string; club_name: string; campus: string;
+  advisor_email: string; redirect_uri: string; logout_uri: string;
+  status: ClientRequest['status']; created_at: Date; reviewed_by_user_id: string | null;
+  reviewed_at: Date | null; claimed_at: Date | null;
+};
+
+function mapClientRequest(row: ClientRequestRow): ClientRequest {
+  return {
+    id: row.id, clientId: row.client_id, ownerUserId: row.owner_user_id,
+    clubName: row.club_name, campus: row.campus, advisorEmail: row.advisor_email,
+    redirectUri: row.redirect_uri, logoutUri: row.logout_uri, status: row.status,
+    createdAt: row.created_at.getTime(),
+    reviewedByUserId: row.reviewed_by_user_id ?? undefined,
+    reviewedAt: row.reviewed_at?.getTime(), claimedAt: row.claimed_at?.getTime()
+  };
+}
 
 function mapClient(row: ClientRow): Client {
   return {
@@ -84,7 +102,7 @@ export class PostgresStore implements Store {
       throw error;
     }
     const applied = new Set(result.rows.map(row => row.version));
-    const required = ['001_initial', '002_authorization_flows', '003_client_secrets', '004_audit_events', '005_operational_limits'];
+    const required = ['001_initial', '002_authorization_flows', '003_client_secrets', '004_audit_events', '005_operational_limits', '006_client_requests'];
     const missing = required.filter(version => !applied.has(version));
     if (missing.length) {
       throw new Error(`PostgreSQL schema is missing migrations: ${missing.join(', ')}. Run npm run db:migrate.`);
@@ -262,6 +280,116 @@ export class PostgresStore implements Store {
     } finally {
       connection.release();
     }
+  }
+
+  async createClientRequest(request: NewClientRequest) {
+    const connection = await this.pool.connect();
+    try {
+      await connection.query('BEGIN');
+      await connection.query(
+        `INSERT INTO client_registration_requests
+         (id, client_id, owner_user_id, club_name, campus, advisor_email, redirect_uri, logout_uri)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [request.id, request.clientId, request.ownerUserId, request.clubName, request.campus,
+          request.advisorEmail, request.redirectUri, request.logoutUri]
+      );
+      await connection.query(
+        'INSERT INTO audit_events (actor, action, client_id, metadata) VALUES ($1, $2, $3, $4)',
+        [request.ownerUserId, 'client.requested', request.clientId, JSON.stringify({ requestId: request.id })]
+      );
+      await connection.query('COMMIT');
+    } catch (error) { await connection.query('ROLLBACK'); throw error; }
+    finally { connection.release(); }
+  }
+
+  async listClientRequests(ownerUserId?: string) {
+    const result = await this.pool.query<ClientRequestRow>(
+      `SELECT * FROM client_registration_requests
+       WHERE ($1::text IS NOT NULL AND owner_user_id = $1)
+          OR ($1::text IS NULL AND status = 'pending')
+       ORDER BY created_at DESC LIMIT 100`,
+      [ownerUserId ?? null]
+    );
+    return result.rows.map(mapClientRequest);
+  }
+
+  async decideClientRequest(id: string, approved: boolean, reviewerUserId: string) {
+    const connection = await this.pool.connect();
+    try {
+      await connection.query('BEGIN');
+      const result = await connection.query<{ client_id: string }>(
+        `UPDATE client_registration_requests SET status = $2, reviewed_by_user_id = $3, reviewed_at = now()
+         WHERE id = $1 AND status = 'pending' AND owner_user_id <> $3
+         RETURNING client_id`,
+        [id, approved ? 'approved' : 'denied', reviewerUserId]
+      );
+      if (!result.rows[0]) { await connection.query('ROLLBACK'); return false; }
+      await connection.query(
+        'INSERT INTO audit_events (actor, action, client_id, metadata) VALUES ($1, $2, $3, $4)',
+        [reviewerUserId, approved ? 'client.request.approved' : 'client.request.denied', result.rows[0].client_id, JSON.stringify({ requestId: id })]
+      );
+      await connection.query('COMMIT');
+      return true;
+    } catch (error) { await connection.query('ROLLBACK'); throw error; }
+    finally { connection.release(); }
+  }
+
+  async claimClientRequest(id: string, ownerUserId: string, secretHash: string) {
+    const connection = await this.pool.connect();
+    try {
+      await connection.query('BEGIN');
+      const found = await connection.query<ClientRequestRow>(
+        `SELECT * FROM client_registration_requests
+         WHERE id = $1 AND owner_user_id = $2 AND status = 'approved' FOR UPDATE`, [id, ownerUserId]
+      );
+      const request = found.rows[0];
+      if (!request) { await connection.query('ROLLBACK'); return null; }
+      await connection.query(
+        `INSERT INTO applications (client_id, client_secret_hash, display_name, redirect_uris, logout_uris, enabled)
+         VALUES ($1, $2, $3, $4, $5, true)`,
+        [request.client_id, secretHash, request.club_name, [request.redirect_uri], [request.logout_uri]]
+      );
+      await connection.query('INSERT INTO client_secrets (client_id, secret_hash) VALUES ($1, $2)', [request.client_id, secretHash]);
+      const claimed = await connection.query<ClientRequestRow>(
+        `UPDATE client_registration_requests SET status = 'claimed', claimed_at = now()
+         WHERE id = $1 RETURNING *`, [id]
+      );
+      await connection.query(
+        'INSERT INTO audit_events (actor, action, client_id, metadata) VALUES ($1, $2, $3, $4)',
+        [ownerUserId, 'client.created', request.client_id, JSON.stringify({ requestId: id })]
+      );
+      await connection.query('COMMIT');
+      return mapClientRequest(claimed.rows[0]!);
+    } catch (error) { await connection.query('ROLLBACK'); throw error; }
+    finally { connection.release(); }
+  }
+
+  async rotateOwnedClientSecret(clientId: string, ownerUserId: string, secretHash: string, previousValidUntil: number) {
+    const connection = await this.pool.connect();
+    try {
+      await connection.query('BEGIN');
+      const owned = await connection.query(
+        `SELECT a.client_id FROM applications a
+         JOIN client_registration_requests r ON r.client_id = a.client_id
+         WHERE a.client_id = $1 AND r.owner_user_id = $2 AND r.status = 'claimed' AND a.enabled = true
+         FOR UPDATE OF a`, [clientId, ownerUserId]
+      );
+      if (!owned.rows.length) { await connection.query('ROLLBACK'); return false; }
+      await connection.query('INSERT INTO client_secrets (client_id, secret_hash) VALUES ($1, $2)', [clientId, secretHash]);
+      await connection.query(
+        `UPDATE client_secrets SET expires_at = $3
+         WHERE client_id = $1 AND secret_hash <> $2 AND revoked_at IS NULL
+           AND (expires_at IS NULL OR expires_at > $3)`,
+        [clientId, secretHash, new Date(previousValidUntil)]
+      );
+      await connection.query(
+        'INSERT INTO audit_events (actor, action, client_id, metadata) VALUES ($1, $2, $3, $4)',
+        [ownerUserId, 'client.secret.rotated', clientId, JSON.stringify({ ownerInitiated: true, previousValidUntil })]
+      );
+      await connection.query('COMMIT');
+      return true;
+    } catch (error) { await connection.query('ROLLBACK'); throw error; }
+    finally { connection.release(); }
   }
 
   async getUser(issuer: string, subject: string) {

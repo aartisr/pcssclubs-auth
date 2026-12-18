@@ -7,6 +7,10 @@ Open **`http://localhost:4000/lab`** after starting the broker. The lab gives a 
 
 The simulation proves the broker can complete a club-style sign-in using **the lab client**. It does not by itself prove that a particular club app implements callback handling, role checks, or session creation correctly. Use the registration check for that club's credentials, then test the actual club app as a separate final step.
 
+An optional **administrator section** creates clients and rotates lost secrets. It appears only when `AUTH_CLIENT_ADMIN_KEY` is configured. This key must differ from `AUTH_LAB_ACCESS_KEY`, which may be shared with operators who only need the checks above. Creating or rotating also requires a verified school sign-in, so the audit record names the administrator account. The administrator section issues a new secret and displays it on the immediate response only. Existing secrets are stored as hashes and cannot be displayed again.
+
+For club-owner requests, review, one-time credential claims, and owner rotation, follow [Club-owner credentials](CLUB_OWNER_CREDENTIALS.md). The owner page is separate from the Lab and does not require a Lab key.
+
 ## Local setup
 
 The development memory store includes an `auth-lab` client with callback `http://localhost:4000/lab/callback`. Its internal secret is only a local fixture; the page uses it server side. The existing Robotics fixture remains separate. Set a real upstream Google client ID and secret in `.env.local`, register `http://localhost:4000/callback` with Google, and run `npm run dev`. If you change `AUTH_ORIGIN`, the memory lab callback follows that origin. Without an operator key, the lab is accessible only when the broker origin is localhost and the connecting peer is loopback. The lab's start button is enabled only when its client registration and secret match.
@@ -29,6 +33,17 @@ Save the printed secret in Vercel's `AUTH_LAB_CLIENT_SECRET` Production variable
 
 **Production checklist:** `AUTH_ORIGIN=https://auth.pcssclubs.org`, real Google upstream client credentials, PostgreSQL and migrations, stable RSA signing key, `AUTH_LAB_ACCESS_KEY`, registered `auth-lab` client, matching `AUTH_LAB_CLIENT_SECRET`, and a working HTTPS domain. See [Vercel setup](VERCEL_SETUP.md) for the rest of the broker deployment.
 
+### Create the portal client from the Lab
+
+This avoids connecting your Mac or Windows computer directly to the production database; the deployed login service performs the database write. Use this only after the production login service is deployed and its database is ready.
+
+1. Generate a **separate** random administrator key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Put it in the login service's Vercel **Production** `AUTH_CLIENT_ADMIN_KEY` variable. Keep `AUTH_LAB_ACCESS_KEY` configured too. Redeploy the login service after changing Vercel variables. Give this administrator key only to people authorized to create and rotate client credentials.
+2. Sign in to the Pioneer Clubs portal with your verified school account. Open `https://auth.pcssclubs.org/lab` in the same browser, unlock it with the **Lab access key**, and scroll to **Issue a client secret**.
+3. Under **Create a client**, the portal values are prefilled: ID `portal-prod`, callback `https://pcssclubs.org/api/auth/callback`, and post logout URL `https://pcssclubs.org/`. Check these exact URLs, enter the **administrator key**, and select **Create client and show secret**.
+4. Copy the displayed secret immediately into the portal's Vercel **Production** `OIDC_CLIENT_SECRET` variable. Set `OIDC_CLIENT_ID=portal-prod` there too. Redeploy the portal and test sign-in. Do not put the secret in Git, browser JavaScript, or chat.
+
+If `portal-prod` already exists and its secret is lost, use **Rotate a lost secret** instead. Enter its ID twice and the administrator key. The old secret remains valid for one hour; copy the new secret into the portal's Vercel Production variable and redeploy before that hour ends. The Lab never retrieves a stored secret. The same forms can register another club by changing the client ID, display name, and exact callback/logout URLs.
+
 ## How to read a report
 
 | Result | Meaning | Next step |
@@ -43,7 +58,7 @@ Save the printed secret in Vercel's `AUTH_LAB_CLIENT_SECRET` Production variable
 | Code exchange failed | The one-time code, secret, redirect URI, or PKCE verifier did not validate. | Check the lab client registration and retry a fresh flow. |
 | Signed identity failed | The ID token signature or claims did not match broker issuer, audience, nonce, and JWKS. | Inspect broker signing-key and token configuration before connecting clubs. |
 
-The registration form does not call Google. The simulation does not use the credentials typed into the registration form. This separation lets operators distinguish a broken club registration from a broken upstream or broker sign-in path. Neither mode modifies registrations or grants club editor access.
+The registration form does not call Google. The simulation does not use the credentials typed into the registration form. This separation lets operators distinguish a broken club registration from a broken upstream or broker sign-in path. Only the separately gated administrator forms modify client registrations. They do not grant club editor access.
 
 ## Architecture and extension points
 
@@ -65,6 +80,7 @@ The lab receives the broker's validated configuration, store, token service, and
 ## Security and accessibility
 
 - The form uses native HTML inputs and sends club secrets only to the broker's `/lab/check` endpoint. The response never repeats a submitted secret. No browser JavaScript or third-party scripts run on the page.
+- Client creation and rotation require an unlocked Lab, a verified school session, and the separate administrator key on each request. The administrator form checks the request origin, rate limits attempts, records the school account in an audit event, and returns `no-store` HTML. It displays only the newly issued secret, never an existing one.
 - Every lab response is `no-store`; the page has a restrictive Content Security Policy, no framing, and a `same-origin` referrer policy. That policy suppresses referrers sent to other sites while allowing the browser to send its real `Origin` on the lab's same-origin form posts. The unlock, check, and start actions check that origin and use shared store rate limits.
 - State and the PKCE verifier are stored in an encrypted, short-lived, HttpOnly cookie. The callback clears it, verifies state, exchanges the one-time code, then checks the signed ID token. Replaying a code fails.
 - The page uses labeled fields, visible focus, semantic result lists, sufficient status text beyond color, responsive layouts, and reduced-motion support.

@@ -8,7 +8,8 @@ const migrations = [
   { version: '002_authorization_flows', path: new URL('../../../migrations/002_authorization_flows.sql', import.meta.url) },
   { version: '003_client_secrets', path: new URL('../../../migrations/003_client_secrets.sql', import.meta.url) },
   { version: '004_audit_events', path: new URL('../../../migrations/004_audit_events.sql', import.meta.url) },
-  { version: '005_operational_limits', path: new URL('../../../migrations/005_operational_limits.sql', import.meta.url) }
+  { version: '005_operational_limits', path: new URL('../../../migrations/005_operational_limits.sql', import.meta.url) },
+  { version: '006_client_requests', path: new URL('../../../migrations/006_client_requests.sql', import.meta.url) }
 ];
 
 async function migrate() {

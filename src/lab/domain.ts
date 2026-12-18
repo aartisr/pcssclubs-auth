@@ -4,7 +4,7 @@ import { registeredRedirect, registeredLogout } from '../clients/registration.js
 import type { Store } from '../storage/store.js';
 
 export type LabCheck = { label: string; ok: boolean; detail: string };
-export type LabView = { checks?: LabCheck[]; message?: string; success?: boolean; clubId?: string };
+export type LabView = { checks?: LabCheck[]; message?: string; success?: boolean; clubId?: string; issuedSecret?: string; issuedAction?: 'created' | 'rotated' };
 export type LabFlow = { state: string; nonce: string; verifier: string; expiresAt: number };
 export type RegistrationInput = { clientId: string; secret: string; redirectUri: string; logoutUri: string };
 
@@ -28,6 +28,20 @@ export function validRegistrationInput(input: RegistrationInput) {
     && input.secret.length > 0 && input.secret.length <= 512
     && input.redirectUri.length > 0 && input.redirectUri.length <= 512
     && input.logoutUri.length <= 512;
+}
+
+export function managedClientUri(value: string) {
+  if (!value || value.length > 512) return null;
+  try {
+    const url = new URL(value);
+    if (url.username || url.password || url.hash || url.hostname.includes('*')
+      || (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname)))) return null;
+    return url.href;
+  } catch { return null; }
+}
+
+export function validManagedClientId(value: string) {
+  return /^[a-z0-9][a-z0-9_-]{1,63}$/.test(value);
 }
 
 export async function checkRegistration(input: RegistrationInput, store: Store): Promise<LabView> {

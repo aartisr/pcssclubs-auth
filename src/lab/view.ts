@@ -88,10 +88,39 @@ function simulationPanel(config: AuthConfig, ready: boolean) {
   </section>`;
 }
 
+function clientAdminPanel(view: LabView) {
+  const issued = view.issuedSecret && view.clubId
+    ? `<div class="issued-secret" role="status"><h3>${view.issuedAction === 'rotated' ? 'New secret after rotation' : 'New client secret'}</h3>
+        <p>Client ID: <strong>${escapeHtml(view.clubId)}</strong>. Copy this secret into that application's server-side environment now. It cannot be displayed again.</p>
+        <label for="issued-secret">Client secret</label><input id="issued-secret" readonly value="${escapeHtml(view.issuedSecret)}" autocomplete="off"></div>`
+    : '';
+  return `<section class="panel client-admin" aria-labelledby="client-admin-title">
+    <div class="panel-heading"><div><p class="eyebrow">Administrator only</p><h2 id="client-admin-title">Issue a client secret</h2></div><span class="tiny-badge">One-time display</span></div>
+    <p class="lead">Create a new client or rotate an existing secret. The administrator key is separate from the Lab access key. Stored secrets cannot be viewed.</p>
+    <p class="fine-print"><a href="/lab/requests">Review club-owner credential requests →</a></p>
+    ${issued}
+    <div class="admin-forms"><form action="/lab/clients" method="post" autocomplete="off">
+      <h3>Create a client</h3>
+      <div class="field"><label for="new-client-id">Client ID</label><input id="new-client-id" name="client_id" required maxlength="64" value="portal-prod"></div>
+      <div class="field"><label for="new-display-name">Display name</label><input id="new-display-name" name="display_name" required maxlength="120" value="Pioneer Clubs portal"></div>
+      <div class="field"><label for="new-redirect-uri">Callback URL</label><input id="new-redirect-uri" name="redirect_uri" type="url" required maxlength="512" value="https://pcssclubs.org/api/auth/callback"></div>
+      <div class="field"><label for="new-logout-uri">Post logout URL</label><input id="new-logout-uri" name="logout_uri" type="url" maxlength="512" value="https://pcssclubs.org/"></div>
+      <div class="field"><label for="create-admin-key">Administrator key</label><input id="create-admin-key" name="admin_key" type="password" required autocomplete="off"></div>
+      <button class="primary" name="action" value="create" type="submit">Create client and show secret <span aria-hidden="true">→</span></button>
+    </form><form action="/lab/clients" method="post" autocomplete="off">
+      <h3>Rotate a lost secret</h3><p class="fine-print">The old secret remains valid for one hour. Update the application's server-side setting and redeploy within that time.</p>
+      <div class="field"><label for="rotate-client-id">Existing client ID</label><input id="rotate-client-id" name="client_id" required maxlength="64" placeholder="portal-prod"></div>
+      <div class="field"><label for="confirm-client-id">Type the client ID again to confirm</label><input id="confirm-client-id" name="confirm_client_id" required maxlength="64"></div>
+      <div class="field"><label for="rotate-admin-key">Administrator key</label><input id="rotate-admin-key" name="admin_key" type="password" required autocomplete="off"></div>
+      <button class="secondary" name="action" value="rotate" type="submit">Rotate and show new secret <span aria-hidden="true">→</span></button>
+    </form></div>
+  </section>`;
+}
+
 function document(config: AuthConfig, view: LabView, locked: boolean, ready: boolean) {
   const issuer = escapeHtml(config.origin);
   const environment = config.NODE_ENV === 'production' ? 'Production' : 'Development';
-  const content = locked ? gate() : `${results(view)}<div class="workspace">${checkPanel(view)}${simulationPanel(config, ready)}</div>`;
+  const content = locked ? gate() : `${results(view)}<div class="workspace">${checkPanel(view)}${simulationPanel(config, ready)}</div>${config.AUTH_CLIENT_ADMIN_KEY ? clientAdminPanel(view) : ''}`;
   return `<!doctype html>
 <html lang="en"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
@@ -103,12 +132,12 @@ function document(config: AuthConfig, view: LabView, locked: boolean, ready: boo
     <p>Meet the Club Login Lab. Check a club registration, then follow an actual sign-in journey from club to Google and back. Every step ends with a plain-language result.</p>
     <div class="status-strip"><span><strong>01</strong> Check credentials</span><span><strong>02</strong> Try a club login</span><span><strong>03</strong> Review the proof</span></div>
   </section>${notice(view)}${content}</main>
-  <footer class="foot"><div class="security"><span aria-hidden="true">◈</span> Club secrets are checked on the server and never shown in a result.</div>
+  <footer class="foot"><div class="security"><span aria-hidden="true">◈</span> Stored client secrets cannot be viewed. New secrets appear once to administrators.</div>
     <div>Broker issuer <strong class="mono">${issuer}</strong></div></footer>
 </div></body></html>`;
 }
 
-export async function renderLabPage(c: Context, config: AuthConfig, store: Store, view: LabView = {}, status: 200 | 400 | 401 | 429 = 200) {
+export async function renderLabPage(c: Context, config: AuthConfig, store: Store, view: LabView = {}, status: 200 | 400 | 401 | 429 | 503 = 200) {
   c.header('Cache-Control', 'no-store');
   c.header('Pragma', 'no-cache');
   // Native form POSTs can send Origin: null under no-referrer, breaking the
@@ -119,6 +148,6 @@ export async function renderLabPage(c: Context, config: AuthConfig, store: Store
   c.header('X-Frame-Options', 'DENY');
   c.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   const locked = !labAuthorized(c, config);
-  const ready = locked ? false : await labReady(config, store);
+  const ready = locked || view.issuedSecret ? false : await labReady(config, store);
   return c.html(document(config, view, locked, ready), status);
 }

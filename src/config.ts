@@ -24,11 +24,15 @@ const schema = z.object({
   AUTH_COOKIE_NAME: z.string().min(1).optional(),
   AUTH_ALLOWED_EMAIL_DOMAINS: z.string().optional(),
   AUTH_LAB_ACCESS_KEY: z.string().min(32).optional(),
+  AUTH_CLIENT_ADMIN_KEY: z.string().min(32).optional(),
   AUTH_LAB_CLIENT_SECRET: z.string().min(16).optional()
 });
 
 export function readConfig(env = process.env) {
   const value = schema.parse(env);
+  if (value.AUTH_CLIENT_ADMIN_KEY && value.AUTH_CLIENT_ADMIN_KEY === value.AUTH_LAB_ACCESS_KEY) {
+    throw new Error('AUTH_CLIENT_ADMIN_KEY must differ from AUTH_LAB_ACCESS_KEY.');
+  }
   if (!/^[A-Za-z0-9_-]{43}$/.test(value.AUTH_SESSION_SECRET)) {
     throw new Error('AUTH_SESSION_SECRET must be 32 random bytes encoded as base64url.');
   }

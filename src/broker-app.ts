@@ -6,6 +6,7 @@ import type { AuthConfig } from './config.js';
 import { decryptSecret, encryptSecret, hashToken, isValidPkceChallenge, newToken, verifySecretHash } from './storage/crypto.js';
 import { exchangeAuthorizationCode } from './token-exchange.js';
 import { mountLab } from './lab/routes.js';
+import { mountClubRequestRoutes } from './club-requests/routes.js';
 import { rateLimitRetryAfter } from './http/rate-limit.js';
 import { singleParameter } from './http/parameters.js';
 import type { ClientAddressResolver } from './http/client-address.js';
@@ -124,6 +125,10 @@ export function createApp(
     }
   }));
   app.use('/lab/*', bodyLimit({
+    maxSize: 8 * 1024,
+    onError: c => c.json({ error: 'request_too_large' }, 413)
+  }));
+  app.use('/clubs/*', bodyLimit({
     maxSize: 8 * 1024,
     onError: c => c.json({ error: 'request_too_large' }, 413)
   }));
@@ -395,5 +400,6 @@ export function createApp(
   });
 
   mountLab(app, config, store, tokens, resolveClientAddress);
+  mountClubRequestRoutes(app, config, store, resolveClientAddress);
   return app;
 }

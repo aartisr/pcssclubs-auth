@@ -11,7 +11,7 @@ margin:0;
 min-width:320px;
 background:radial-gradient(ellipse 70% 35% at 17% 0%,#233a6680,transparent),radial-gradient(ellipse 50% 30% at 90% 13%,#642e5270,transparent),#090e1b;
 min-height:100vh}
-button,input{
+button,input,select{
 font:inherit}
 button{
 cursor:pointer}
@@ -117,6 +117,12 @@ display:grid;
 grid-template-columns:1.08fr .92fr;
 gap:18px;
 align-items:start}
+.client-admin{margin-top:18px}
+.admin-forms{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.admin-forms form+form{border-left:1px solid #ffffff24;padding-left:24px}
+.admin-forms h3,.issued-secret h3{font-size:16px;margin:0 0 14px}
+.issued-secret{border:1px solid #6bd2aa70;background:#6bd2aa16;border-radius:14px;padding:18px;margin:18px 0 26px}
+.issued-secret p{font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 .panel,.result-panel{
 background:linear-gradient(155deg,#182238ef,#111a2bed);
 border:1px solid #ffffff24;
@@ -168,7 +174,7 @@ margin-bottom:8px}
 font-size:10px;
 color:#8e9db7;
 font-weight:500}
-input{
+input,select{
 width:100%;
 color:#eef4ff;
 background:#0b1323;
@@ -182,6 +188,7 @@ border-color:#a7bfff;
 box-shadow:0 0 0 3px #90abed27}
 input::placeholder{
 color:#798ba6}
+input[type=checkbox]{width:auto;min-height:auto;margin-right:8px}
 small,.fine-print{
 display:block;
 color:#8e9cb4;
@@ -360,6 +367,8 @@ color:#8de4bd}
 @media(max-width:820px){
 .workspace{
 grid-template-columns:1fr}
+.admin-forms{grid-template-columns:1fr}
+.admin-forms form+form{border-left:0;border-top:1px solid #ffffff24;padding-left:0;padding-top:24px}
 .hero{
 padding-top:46px}
 .panel,.result-panel{

@@ -1,5 +1,5 @@
 import { newToken } from './crypto.js';
-import type { AuthorizationCode, AuthorizationFlow, Client, ClientAuditAction, NewClient, Session, Store, User } from './store.js';
+import type { AuthorizationCode, AuthorizationFlow, Client, ClientRequest, NewClient, NewClientRequest, Session, Store, User } from './store.js';
 import { hashToken } from './crypto.js';
 import { developmentClients } from './dev-clients.js';
 
@@ -28,8 +28,9 @@ export class MemoryStore implements Store {
   private flows = new Map<string, AuthorizationFlow>();
   private codes = new Map<string, AuthorizationCode>();
   private sessions = new Map<string, Session>();
+  private clientRequests = new Map<string, ClientRequest>();
   private rateLimitWindows = new Map<string, { requestCount: number; expiresAt: number }>();
-  readonly auditEvents: Array<{ action: ClientAuditAction; actor: string; clientId: string }> = [];
+  readonly auditEvents: Array<{ action: string; actor: string; clientId: string }> = [];
 
   constructor(origin = 'http://localhost:4000') {
     for (const client of developmentClients(origin)) this.clients.set(client.clientId, client);
@@ -123,6 +124,50 @@ export class MemoryStore implements Store {
     if (!client) throw new Error('Client was not found.');
     client.enabled = enabled;
     this.auditEvents.push({ action: enabled ? 'client.enabled' : 'client.disabled', actor, clientId });
+  }
+
+  async createClientRequest(request: NewClientRequest) {
+    if (this.clientRequests.has(request.id) || [...this.clientRequests.values()].some(item => item.clientId === request.clientId)) throw new Error('Request already exists.');
+    if (!this.users.has(request.ownerUserId)) throw new Error('Owner was not found.');
+    this.clientRequests.set(request.id, { ...request, status: 'pending', createdAt: Date.now() });
+    this.auditEvents.push({ action: 'client.requested', actor: request.ownerUserId, clientId: request.clientId });
+  }
+
+  async listClientRequests(ownerUserId?: string) {
+    return [...this.clientRequests.values()]
+      .filter(item => ownerUserId ? item.ownerUserId === ownerUserId : item.status === 'pending')
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .map(item => structuredClone(item));
+  }
+
+  async decideClientRequest(id: string, approved: boolean, reviewerUserId: string) {
+    const request = this.clientRequests.get(id);
+    if (!request || request.status !== 'pending' || !this.users.has(reviewerUserId) || reviewerUserId === request.ownerUserId) return false;
+    request.status = approved ? 'approved' : 'denied';
+    request.reviewedByUserId = reviewerUserId;
+    request.reviewedAt = Date.now();
+    this.auditEvents.push({ action: approved ? 'client.request.approved' : 'client.request.denied', actor: reviewerUserId, clientId: request.clientId });
+    return true;
+  }
+
+  async claimClientRequest(id: string, ownerUserId: string, secretHash: string) {
+    const request = this.clientRequests.get(id);
+    if (!request || request.ownerUserId !== ownerUserId || request.status !== 'approved' || this.clients.has(request.clientId)) return null;
+    this.clients.set(request.clientId, {
+      clientId: request.clientId, displayName: request.clubName, enabled: true,
+      redirectUris: [request.redirectUri], logoutUris: [request.logoutUri], clientSecrets: [{ hash: secretHash }]
+    });
+    request.status = 'claimed';
+    request.claimedAt = Date.now();
+    this.auditEvents.push({ action: 'client.created', actor: ownerUserId, clientId: request.clientId });
+    return structuredClone(request);
+  }
+
+  async rotateOwnedClientSecret(clientId: string, ownerUserId: string, secretHash: string, previousValidUntil: number) {
+    const owned = [...this.clientRequests.values()].some(item => item.clientId === clientId && item.ownerUserId === ownerUserId && item.status === 'claimed');
+    if (!owned || !this.clients.get(clientId)?.enabled) return false;
+    await this.rotateClientSecret(clientId, secretHash, previousValidUntil, ownerUserId);
+    return true;
   }
 
   async getUser(issuer: string, subject: string) {
