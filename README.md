@@ -254,6 +254,23 @@ The Docker image runs as the unprivileged node user and installs dependencies fr
 
 The optional Vercel adapter is exported from src/index.ts. Production Vercel deployments must use PostgreSQL, a stable signing key, encrypted environment variables, and a scheduled authenticated call to /internal/cleanup. Use separate databases and provider credentials for Preview and Production.
 
+### Verify the production deployment
+
+Run these checks from a network that can reach `auth.pcssclubs.org`. In Windows PowerShell, use `curl.exe` (not the `curl` alias) and paste the plain URL, without Markdown link syntax:
+
+```powershell
+curl.exe -i "https://auth.pcssclubs.org/health/live"
+curl.exe -i "https://auth.pcssclubs.org/health/ready"
+curl.exe -i "https://auth.pcssclubs.org/.well-known/openid-configuration"
+curl.exe -i "https://auth.pcssclubs.org/.well-known/jwks.json"
+```
+
+All four should return HTTP 200. Both health responses should contain `"ok":true`. `/health/live` shows that the function responds; `/health/ready` also checks the configured store and returns HTTP 503 with `"ok":false` when that check fails. The discovery document's `issuer` must be exactly `https://auth.pcssclubs.org`, and its `jwks_uri` must point to the broker's JWKS endpoint. JWKS should contain the broker's public signing key. A proxy or corporate security page is not a broker response; check the response headers and body if a request is blocked.
+
+These URL checks do not prove that sign-in works. Complete a real login through a registered club application: start at the club site, authenticate with Google through the broker, return to the club callback, and confirm that the club creates a session for the expected user. Repeat for each integrated club application, including the central portal when its broker integration is ready. Check the Vercel deployment and function logs during the flow for callback, token-exchange, database, or configuration errors. Never paste client secrets, database URLs, tokens, or session cookies into an issue or chat.
+
+If the custom domain is unreachable, check its DNS and Vercel domain assignment, then run the same endpoint checks against the deployment's `*.vercel.app` URL. A response there tests the deployment, but the custom domain and exact OIDC issuer still need their own checks before production login is considered verified. See [Vercel setup](docs/VERCEL_SETUP.md) for the full production checklist.
+
 ## Security and operations
 
 - Never commit .env.local, database credentials, client secrets, signing keys, or OIDC secrets.
