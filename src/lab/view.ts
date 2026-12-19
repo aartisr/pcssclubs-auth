@@ -4,6 +4,7 @@ import type { Store } from '../storage/store.js';
 import { labReady, type LabCheck, type LabView } from './domain.js';
 import { labAuthorized } from './security.js';
 import { labStyles } from './styles.js';
+import { schoolUser } from '../club-requests/identity.js';
 
 function escapeHtml(value: string) {
   const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -88,7 +89,11 @@ function simulationPanel(config: AuthConfig, ready: boolean) {
   </section>`;
 }
 
-function clientAdminPanel(view: LabView) {
+function clientAdminPanel(view: LabView, schoolSignedIn: boolean) {
+  if (!schoolSignedIn) return `<section class="panel client-admin" aria-labelledby="client-admin-title">
+    <div class="panel-heading"><div><p class="eyebrow">Administrator only</p><h2 id="client-admin-title">Issue a client secret</h2></div></div>
+    <p class="lead">First, use <a href="#simulation-title">Start simulated club login</a> above with your school account. The client tools appear here when you return.</p>
+  </section>`;
   const issued = view.issuedSecret && view.clubId
     ? `<div class="issued-secret" role="status"><h3>${view.issuedAction === 'rotated' ? 'New secret after rotation' : 'New client secret'}</h3>
         <p>Client ID: <strong>${escapeHtml(view.clubId)}</strong>. Copy this secret into that application's server-side environment now. It cannot be displayed again.</p>
@@ -117,10 +122,10 @@ function clientAdminPanel(view: LabView) {
   </section>`;
 }
 
-function document(config: AuthConfig, view: LabView, locked: boolean, ready: boolean) {
+function document(config: AuthConfig, view: LabView, locked: boolean, ready: boolean, schoolSignedIn: boolean) {
   const issuer = escapeHtml(config.origin);
   const environment = config.NODE_ENV === 'production' ? 'Production' : 'Development';
-  const content = locked ? gate() : `${results(view)}<div class="workspace">${checkPanel(view)}${simulationPanel(config, ready)}</div>${config.AUTH_CLIENT_ADMIN_KEY ? clientAdminPanel(view) : ''}`;
+  const content = locked ? gate() : `${results(view)}<div class="workspace">${checkPanel(view)}${simulationPanel(config, ready)}</div>${config.AUTH_CLIENT_ADMIN_KEY ? clientAdminPanel(view, schoolSignedIn) : ''}`;
   return `<!doctype html>
 <html lang="en"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
@@ -149,5 +154,6 @@ export async function renderLabPage(c: Context, config: AuthConfig, store: Store
   c.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   const locked = !labAuthorized(c, config);
   const ready = locked || view.issuedSecret ? false : await labReady(config, store);
-  return c.html(document(config, view, locked, ready), status);
+  const schoolSignedIn = !locked && Boolean(await schoolUser(c, config, store));
+  return c.html(document(config, view, locked, ready, schoolSignedIn), status);
 }

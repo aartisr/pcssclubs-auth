@@ -173,9 +173,13 @@ test('client administration requires a separate key and only shows a new secret 
   });
   const cookie = unlock.headers.get('set-cookie')?.split(';', 1)[0] ?? '';
   assert.ok(cookie);
+  const beforeSchoolSignIn = await (await app.request('/lab', { headers: { cookie } })).text();
+  assert.match(beforeSchoolSignIn, /First, use/);
+  assert.doesNotMatch(beforeSchoolSignIn, /Create client and show secret/);
   assert.equal((await post(form, cookie)).status, 401);
   const school = await schoolSessionCookie(config, store);
   const authorizedCookie = `${cookie}; ${school.cookie}`;
+  assert.match(await (await app.request('/lab', { headers: { cookie: authorizedCookie } })).text(), /Create client and show secret/);
   assert.equal((await post(form, authorizedCookie, 'https://evil.example.test')).status, 403);
   const wrongKey = new URLSearchParams(form);
   wrongKey.set('admin_key', 'wrong');
