@@ -1,6 +1,6 @@
 # PCSS Clubs Central Authentication
 
-For a first run and a map of the guides, begin with the [repository README](../README.md#start-here). For exact local and Vercel broker configuration, use [Vercel setup](VERCEL_SETUP.md). This page explains the broker's design and extension contracts.
+For a first run and a map of the guides, begin with the [repository README](../README.md#start-here). To connect the portal or a club website, use [Connect an application](CONNECT_AN_APPLICATION.md). For exact local and Vercel broker configuration, use [Vercel setup](VERCEL_SETUP.md). This page explains the broker's design and extension contracts.
 
 This project is a standalone authentication broker for the PCSS Clubs application family. It is intentionally independent from any individual club application and hosting provider.
 

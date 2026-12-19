@@ -116,7 +116,7 @@ export function mountClubRequestRoutes(app: Hono, config: AuthConfig, store: Sto
   app.get('/lab/requests', async c => {
     if (!config.AUTH_CLIENT_ADMIN_KEY || !labAvailable(config, resolveAddress(c))) return c.notFound();
     if (!labAuthorized(c, config)) return adminPage(c, [], 'Unlock the Lab first.', 401);
-    if (!await schoolUser(c, config, store)) return adminPage(c, [], 'Sign in through the portal with a verified school account first.', 401);
+    if (!await schoolUser(c, config, store)) return adminPage(c, [], 'First, sign in with your school account through the Lab or a portal connected to this login service.', 401);
     return adminPage(c, []);
   });
 
@@ -124,7 +124,7 @@ export function mountClubRequestRoutes(app: Hono, config: AuthConfig, store: Sto
     if (!config.AUTH_CLIENT_ADMIN_KEY || !labAvailable(config, resolveAddress(c))) return c.notFound();
     if (!labAuthorized(c, config)) return adminPage(c, [], 'Unlock the Lab first.', 401);
     const reviewer = await schoolUser(c, config, store);
-    if (!reviewer) return adminPage(c, [], 'Sign in through the portal with a verified school account first.', 401);
+    if (!reviewer) return adminPage(c, [], 'First, sign in with your school account through the Lab or a portal connected to this login service.', 401);
     if (!sameOrigin(c, config)) return adminPage(c, [], 'This form must be sent from the login service page.', 403);
     if (await limited(c, 'review', 20)) return adminPage(c, [], 'Too many review attempts. Try again in a minute.', 429);
     const form = await formBody(c);

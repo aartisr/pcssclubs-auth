@@ -21,7 +21,9 @@ To check Robotics at its current local default port 3010, enter `robotics-3010`,
 
 The lab is **hidden on Production and Preview hosts** unless `AUTH_LAB_ACCESS_KEY` is set to a random value of at least 32 characters. It is a separate operator key, not a club client secret. Store it in Vercel's encrypted environment variables and share it only with operators permitted to test client credentials. The unlock form creates an encrypted, HttpOnly, host-only, eight-hour browser cookie bound to the current operator key; rotating the key invalidates existing lab access. The page rejects cross-origin form submissions and rate limits attempts. Use the broker's HTTPS origin; never send credentials to a copy of the page on another host.
 
-For full simulation in production, provision a dedicated lab client in the broker's PostgreSQL database:
+For full simulation in production, set a separate, stable, random `AUTH_LAB_CLIENT_SECRET` (at least 16 characters) in the **auth broker's Vercel Production environment**, then redeploy. The Vercel build creates the dedicated `auth-lab` client in the broker database and registers `${AUTH_ORIGIN}/lab/callback` and `${AUTH_ORIGIN}/lab`. On later builds it verifies that the existing client still matches the configured secret and URLs. A mismatch fails the build instead of silently rotating a credential. Copying the value into the ignored local `.env.prod` is optional for preparation; Vercel does not load that file automatically.
+
+The CLI remains an alternative when you need to provision manually from a network that reaches the database:
 
 ```sh
 npm run client:provision -- --client-id auth-lab --display-name "PCSS Club Login Lab" \
@@ -29,7 +31,7 @@ npm run client:provision -- --client-id auth-lab --display-name "PCSS Club Login
   --logout-uri https://auth.pcssclubs.org/lab
 ```
 
-Save the printed secret in Vercel's `AUTH_LAB_CLIENT_SECRET` Production variable. Do not use a real club's secret for the lab. The lab client ID is `auth-lab`; its callback must equal `${AUTH_ORIGIN}/lab/callback`. Redeploy after changing Vercel variables. Provision a separate `auth-lab` client and secret in an isolated Preview database if Preview testing is needed. The Google upstream callback remains `${AUTH_ORIGIN}/callback`, a different URL from the lab's downstream callback.
+Save the printed secret in Vercel's `AUTH_LAB_CLIENT_SECRET` Production variable. Do not use a real club's secret for the lab. The lab client ID is `auth-lab`; its callback must equal `${AUTH_ORIGIN}/lab/callback`. Redeploy after changing Vercel variables. If you used the CLI first, keep that exact issued secret; the build will verify it rather than replace it. Provision a separate `auth-lab` client and secret in an isolated Preview database if Preview testing is needed. The Google upstream callback remains `${AUTH_ORIGIN}/callback`, a different URL from the lab's downstream callback.
 
 **Production checklist:** `AUTH_ORIGIN=https://auth.pcssclubs.org`, real Google upstream client credentials, PostgreSQL and migrations, stable RSA signing key, `AUTH_LAB_ACCESS_KEY`, registered `auth-lab` client, matching `AUTH_LAB_CLIENT_SECRET`, and a working HTTPS domain. See [Vercel setup](VERCEL_SETUP.md) for the rest of the broker deployment.
 
@@ -38,7 +40,7 @@ Save the printed secret in Vercel's `AUTH_LAB_CLIENT_SECRET` Production variable
 This avoids connecting your Mac or Windows computer directly to the production database; the deployed login service performs the database write. Use this only after the production login service is deployed and its database is ready.
 
 1. Generate a **separate** random administrator key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Put it in the login service's Vercel **Production** `AUTH_CLIENT_ADMIN_KEY` variable. Keep `AUTH_LAB_ACCESS_KEY` configured too. Redeploy the login service after changing Vercel variables. Give this administrator key only to people authorized to create and rotate client credentials.
-2. Sign in to the Pioneer Clubs portal with your verified school account. Open `https://auth.pcssclubs.org/lab` in the same browser, unlock it with the **Lab access key**, and scroll to **Issue a client secret**.
+2. Open `https://auth.pcssclubs.org/lab` and unlock it with the **Lab access key**. Choose **Start simulated club login**, sign in with your school Google account, return to the Lab, and scroll to **Issue a client secret**. A portal still configured for direct Google login does not create a broker session. If simulation says **Setup needed**, set `AUTH_LAB_CLIENT_SECRET` in the auth broker's Vercel Production environment and redeploy; check the build log for Lab client setup success.
 3. Under **Create a client**, the portal values are prefilled: ID `portal-prod`, callback `https://pcssclubs.org/api/auth/callback`, and post logout URL `https://pcssclubs.org/`. Check these exact URLs, enter the **administrator key**, and select **Create client and show secret**.
 4. Copy the displayed secret immediately into the portal's Vercel **Production** `OIDC_CLIENT_SECRET` variable. Set `OIDC_CLIENT_ID=portal-prod` there too. Redeploy the portal and test sign-in. Do not put the secret in Git, browser JavaScript, or chat.
 

@@ -52,8 +52,8 @@ try {
   await createTokenService(config);
   console.log('Production file passes static checks: distinct credentials, matching Neon URLs, secure origin, and signing key.');
   console.log(config.AUTH_LAB_CLIENT_SECRET
-    ? 'Lab client secret is configured; verify its database registration after deployment.'
-    : 'Lab simulation awaits a provisioned auth-lab client and AUTH_LAB_CLIENT_SECRET.');
+    ? 'Lab client secret is configured; the Vercel build will create or verify its database registration.'
+    : 'Lab simulation awaits AUTH_LAB_CLIENT_SECRET in Vercel Production; the build creates its client registration.');
   console.log('Google callback registration, live Neon connectivity, DNS, and Vercel variables still require external verification.');
 } catch (error) {
   console.error(`Production file is not ready: ${error instanceof Error ? error.message : 'unknown error'}`);

@@ -82,7 +82,7 @@ export function mountLab(app: Hono, config: AuthConfig, store: Store, tokens: To
     if (!config.AUTH_CLIENT_ADMIN_KEY) return c.notFound();
     if (!labAuthorized(c, config)) return renderLabPage(c, config, store, { message: 'Unlock the lab before managing clients.' }, 401);
     const administrator = await schoolUser(c, config, store);
-    if (!administrator) return renderLabPage(c, config, store, { message: 'Sign in with a verified school account before managing clients.' }, 401);
+    if (!administrator) return renderLabPage(c, config, store, { message: 'First, use Start simulated club login above with your school account. Then return here. If that button says Setup needed, ask the site administrator to finish Lab setup.' }, 401);
     if (!sameOrigin(c, config)) return c.json({ error: 'invalid_origin' }, 403);
     if (await rateLimited(c, 'client-admin', 5)) return renderLabPage(c, config, store, { message: 'Too many client changes. Wait a minute and try again.' }, 429);
     const form = await readForm(c);

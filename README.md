@@ -10,6 +10,7 @@ This keeps authentication centralized without sharing application cookies, edito
 
 | Your goal | Go to |
 |---|---|
+| Connect the central portal or any club website to shared login | [Connect an application](docs/CONNECT_AN_APPLICATION.md) |
 | Run the broker on your computer without a database | [Quick start](#quick-start) |
 | Check a club client ID, secret, and callback, then try a simulated sign-in | [Club Login Lab](docs/CLUB_LOGIN_LAB.md) |
 | Connect a development Neon database | [Neon local setup](docs/NEON_LOCAL_SETUP.md) |
@@ -17,7 +18,7 @@ This keeps authentication centralized without sharing application cookies, edito
 | Determine whether a deployment is actually working | [Verify the production deployment](#verify-the-production-deployment) |
 | Operate or troubleshoot a deployed broker | [Operations runbook](docs/OPERATIONS.md) |
 
-**Current integration status:** This repository is the broker. Deploying it does not change the portal or Robotics login automatically. Each application must be registered as a broker client and updated to use the broker before a real login through that application can succeed. The Club Login Lab tests the broker's own sign-in flow using its dedicated test client; it does not create a session in a club application.
+**Integration status:** This repository is the broker. Deploying it does not change any website's login automatically. The central portal's source supports broker mode, but its Production client registration and Vercel settings must be completed and tested. Each club application also needs its own registration and broker integration. The Club Login Lab tests the broker using its dedicated test client; it does not create a session in a club application.
 
 ## What this service does
 
@@ -163,7 +164,7 @@ The service loads .env.local and then .env. Existing process environment variabl
 | AUTH_COOKIE_NAME | automatic | HTTPS defaults to __Host-pcss-auth-session; local HTTP defaults to pcss-auth-session. |
 | AUTH_ALLOWED_EMAIL_DOMAINS | unrestricted | Comma-separated domains requiring a verified email address. |
 | AUTH_LAB_ACCESS_KEY | disabled in production | A 32+ character operator key that enables the Club Login Lab in production. |
-| AUTH_LAB_CLIENT_SECRET | local fixture in development memory mode | Secret of the dedicated `auth-lab` client used for the simulation. Required for production simulation. |
+| AUTH_LAB_CLIENT_SECRET | local fixture in development memory mode | Stable secret for the dedicated `auth-lab` client. When set on Vercel, the build creates or verifies that client for production simulation. |
 
 ### Durable and scheduled-operation settings
 
@@ -343,6 +344,7 @@ See [docs/OPERATIONS.md](docs/OPERATIONS.md) for cleanup behavior, rate limits, 
 
 ## Further reading
 
+- [Connect the central portal or any club website](docs/CONNECT_AN_APPLICATION.md)
 - [Local and Vercel configuration for the portal and Robotics clients](docs/VERCEL_SETUP.md)
 - [Club Login Lab setup and walkthrough](docs/CLUB_LOGIN_LAB.md)
 - [Implementation and launch documentation](docs/README.md)
