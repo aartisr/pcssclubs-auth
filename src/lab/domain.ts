@@ -4,7 +4,7 @@ import { registeredRedirect, registeredLogout } from '../clients/registration.js
 import type { Store } from '../storage/store.js';
 
 export type LabCheck = { label: string; ok: boolean; detail: string };
-export type LabView = { checks?: LabCheck[]; message?: string; success?: boolean; clubId?: string; issuedSecret?: string; issuedAction?: 'created' | 'rotated' };
+export type LabView = { checks?: LabCheck[]; message?: string; success?: boolean; simulationSucceeded?: boolean; clubId?: string; redirectUri?: string; logoutUri?: string; issuedSecret?: string; issuedAction?: 'created' | 'rotated' };
 export type LabFlow = { state: string; nonce: string; verifier: string; expiresAt: number };
 export type RegistrationInput = { clientId: string; secret: string; redirectUri: string; logoutUri: string };
 
@@ -60,6 +60,8 @@ export async function checkRegistration(input: RegistrationInput, store: Store):
   return {
     checks,
     clubId: input.clientId,
+    redirectUri: input.redirectUri,
+    logoutUri: input.logoutUri,
     success,
     message: success
       ? 'All registration checks passed. This club is ready to test its own sign-in flow.'

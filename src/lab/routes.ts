@@ -72,7 +72,7 @@ export function mountLab(app: Hono, config: AuthConfig, store: Store, tokens: To
       redirectUri: (singleParameter(form, 'redirect_uri') ?? '').trim(),
       logoutUri: (singleParameter(form, 'logout_uri') ?? '').trim()
     };
-    if (!validRegistrationInput(input)) return renderLabPage(c, config, store, { message: 'Enter a valid client ID, secret, and callback URL.' }, 400);
+    if (!validRegistrationInput(input)) return renderLabPage(c, config, store, { message: 'Check the client ID, secret, and callback URL, then try again.', clubId: input.clientId, redirectUri: input.redirectUri, logoutUri: input.logoutUri }, 400);
     return renderLabPage(c, config, store, await checkRegistration(input, store));
   });
 
@@ -82,7 +82,7 @@ export function mountLab(app: Hono, config: AuthConfig, store: Store, tokens: To
     if (!config.AUTH_CLIENT_ADMIN_KEY) return c.notFound();
     if (!labAuthorized(c, config)) return renderLabPage(c, config, store, { message: 'Unlock the lab before managing clients.' }, 401);
     const administrator = await schoolUser(c, config, store);
-    if (!administrator) return renderLabPage(c, config, store, { message: 'First, use Start simulated club login above with your school account. Then return here. If that button says Setup needed, ask the site administrator to finish Lab setup.' }, 401);
+    if (!administrator) return renderLabPage(c, config, store, { message: 'Sign in with your school Google account in step 1, then return here to issue a client secret. If sign-in says Setup needed, ask the site administrator to configure the Lab client in Vercel and redeploy.' }, 401);
     if (!sameOrigin(c, config)) return c.json({ error: 'invalid_origin' }, 403);
     if (await rateLimited(c, 'client-admin', 5)) return renderLabPage(c, config, store, { message: 'Too many client changes. Wait a minute and try again.' }, 429);
     const form = await readForm(c);

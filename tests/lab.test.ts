@@ -51,7 +51,7 @@ test('lab checks registered club credentials and exact URLs without reflecting a
   const app = createApp(config, store, upstream, await createTokenService(config), () => '127.0.0.1');
   const landing = await app.request('/lab');
   assert.equal(landing.status, 200);
-  assert.match(await landing.text(), /Make sign-in feel/);
+  assert.match(await landing.text(), /Get your website/);
   assert.equal(landing.headers.get('cache-control'), 'no-store');
 
   const body = new URLSearchParams({
@@ -68,6 +68,7 @@ test('lab checks registered club credentials and exact URLs without reflecting a
   const goodHtml = await good.text();
   assert.match(goodHtml, /5 of 5 passed/);
   assert.doesNotMatch(goodHtml, /local-lab-client-secret/);
+  assert.match(goodHtml, /value="http:\/\/localhost:4000\/lab\/callback"/);
 
   const wrong = new URLSearchParams(body);
   wrong.set('client_secret', 'incorrect-secret');
@@ -118,6 +119,9 @@ test('lab simulates club authorization, code exchange, and signed token validati
   assert.ok(resultCookie);
   const resultPage = await app.request('/lab', { headers: { cookie: resultCookie } });
   assert.match(await resultPage.text(), /Club sign-in succeeded/);
+  config.AUTH_CLIENT_ADMIN_KEY = 'A'.repeat(32);
+  const unauthorisedAdminPage = await app.request('/lab', { headers: { cookie: resultCookie } });
+  assert.match(await unauthorisedAdminPage.text(), /this account cannot manage clients/);
   assert.match(result.headers.getSetCookie().join(' '), /Max-Age=0/);
 
   const replay = await app.request(`${clubCallback.pathname}${clubCallback.search}`, { headers: { cookie: flowCookie } });
@@ -174,12 +178,16 @@ test('client administration requires a separate key and only shows a new secret 
   const cookie = unlock.headers.get('set-cookie')?.split(';', 1)[0] ?? '';
   assert.ok(cookie);
   const beforeSchoolSignIn = await (await app.request('/lab', { headers: { cookie } })).text();
-  assert.match(beforeSchoolSignIn, /First, use/);
+  assert.match(beforeSchoolSignIn, /Sign in with school Google/);
+  assert.match(beforeSchoolSignIn, /After sign-in/);
   assert.doesNotMatch(beforeSchoolSignIn, /Create client and show secret/);
   assert.equal((await post(form, cookie)).status, 401);
   const school = await schoolSessionCookie(config, store);
   const authorizedCookie = `${cookie}; ${school.cookie}`;
-  assert.match(await (await app.request('/lab', { headers: { cookie: authorizedCookie } })).text(), /Create client and show secret/);
+  const signedInPage = await (await app.request('/lab', { headers: { cookie: authorizedCookie } })).text();
+  assert.match(signedInPage, /School sign-in complete/);
+  assert.match(signedInPage, /Create client and show secret/);
+  assert.match(signedInPage, /<summary>Already have a client\? Rotate a lost secret<\/summary>/);
   assert.equal((await post(form, authorizedCookie, 'https://evil.example.test')).status, 403);
   const wrongKey = new URLSearchParams(form);
   wrongKey.set('admin_key', 'wrong');
@@ -190,6 +198,7 @@ test('client administration requires a separate key and only shows a new secret 
   const html = await created.text();
   const secret = html.match(/pcss_[A-Za-z0-9_-]{43}/)?.[0];
   assert.ok(secret);
+  assert.match(html, /Copy this secret now/);
   assert.ok(clientSecretMatches(await store.getClient('portal-prod'), secret));
   assert.ok(store.auditEvents.some(event => event.action === 'client.created' && event.actor === school.user.id));
   assert.doesNotMatch(await (await app.request('/lab', { headers: { cookie } })).text(), new RegExp(secret));

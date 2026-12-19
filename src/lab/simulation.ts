@@ -57,6 +57,7 @@ export async function completeSimulation(
     if (payload.nonce !== flow.nonce || !payload.sub) throw new Error('Token claims did not match the flow.');
     return {
       success: true,
+      simulationSucceeded: true,
       message: 'Club sign-in succeeded. Google authenticated the account, the broker issued a one-time code, and the lab exchanged it for a signed ID token with the expected issuer, audience, nonce, and public key.',
       checks: [
         { label: 'Google → broker', ok: true, detail: 'Upstream identity completed.' },

@@ -40,11 +40,11 @@ Save the printed secret in Vercel's `AUTH_LAB_CLIENT_SECRET` Production variable
 This avoids connecting your Mac or Windows computer directly to the production database; the deployed login service performs the database write. Use this only after the production login service is deployed and its database is ready.
 
 1. Generate a **separate** random administrator key with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Put it in the login service's Vercel **Production** `AUTH_CLIENT_ADMIN_KEY` variable. Keep `AUTH_LAB_ACCESS_KEY` configured too. Redeploy the login service after changing Vercel variables. Give this administrator key only to people authorized to create and rotate client credentials.
-2. Open `https://auth.pcssclubs.org/lab` and unlock it with the **Lab access key**. Choose **Start simulated club login**, sign in with your school Google account, return to the Lab, and scroll to **Issue a client secret**. A portal still configured for direct Google login does not create a broker session. If simulation says **Setup needed**, set `AUTH_LAB_CLIENT_SECRET` in the auth broker's Vercel Production environment and redeploy; check the build log for Lab client setup success.
-3. Under **Create a client**, the portal values are prefilled: ID `portal-prod`, callback `https://pcssclubs.org/api/auth/callback`, and post logout URL `https://pcssclubs.org/`. Check these exact URLs, enter the **administrator key**, and select **Create client and show secret**.
+2. Open `https://auth.pcssclubs.org/lab` and unlock it with the **Lab access key**. Choose **Sign in with school Google** in step 1, then return to the Lab. You should see **School sign-in complete**. A portal still configured for direct Google login does not create a broker session. If the button says **Setup needed**, set `AUTH_LAB_CLIENT_SECRET` in the auth broker's Vercel Production environment and redeploy; check the build log for Lab client setup success.
+3. In step 2, **Create a website client**, the portal values are prefilled: ID `portal-prod`, callback `https://pcssclubs.org/api/auth/callback`, and post logout URL `https://pcssclubs.org/`. Check these exact URLs, enter the **administrator key**, and select **Create client and show secret**.
 4. Copy the displayed secret immediately into the portal's Vercel **Production** `OIDC_CLIENT_SECRET` variable. Set `OIDC_CLIENT_ID=portal-prod` there too. Redeploy the portal and test sign-in. Do not put the secret in Git, browser JavaScript, or chat.
 
-If `portal-prod` already exists and its secret is lost, use **Rotate a lost secret** instead. Enter its ID twice and the administrator key. The old secret remains valid for one hour; copy the new secret into the portal's Vercel Production variable and redeploy before that hour ends. The Lab never retrieves a stored secret. The same forms can register another club by changing the client ID, display name, and exact callback/logout URLs.
+If `portal-prod` already exists and its secret is lost, expand **Already have a client? Rotate a lost secret**. Enter its ID twice and the administrator key. The old secret remains valid for one hour; copy the new secret into the portal's Vercel Production variable and redeploy before that hour ends. The Lab never retrieves a stored secret. The same forms can register another club by changing the client ID, display name, and exact callback/logout URLs. Step 3, **Check an existing client**, is read only and can be used whenever you have a client ID, secret, and callback URL.
 
 ## How to read a report
 
@@ -90,12 +90,12 @@ The lab receives the broker's validated configuration, store, token service, and
 
 ## Design references
 
-The interface uses original PCSS styling and copy. Five product sites informed specific design decisions:
+The interface uses original PCSS styling and copy. Five product sites informed specific decisions:
 
-1. [Stripe Docs](https://docs.stripe.com/) — a clear starting path and concrete integration steps.
-2. [Linear](https://linear.app/) — restrained depth, strong type hierarchy, and a calm workspace feel.
-3. [Vercel Design](https://vercel.com/design) — compact system status and consistent interface primitives.
-4. [Clerk Docs](https://clerk.com/docs) — task-based authentication guidance and accessible entry points.
-5. [Auth0 Docs](https://auth0.com/docs) — explicit identity flow language and clear separation of application types.
+1. [GOV.UK validation pattern](https://design-system.service.gov.uk/patterns/validation/) — errors say what action to take next, including when a sign-in prerequisite is missing.
+2. [Stripe payments quickstart](https://docs.stripe.com/payments/quickstart) — the main task is a short sequence with concrete actions.
+3. [Clerk setup guide](https://clerk.com/docs/getting-started/quickstart/setup-clerk) — onboarding starts with the action that unlocks later steps.
+4. [Vercel environment variables](https://vercel.com/docs/environment-variables/managing-environment-variables) — production setup guidance names the environment and redeployment step.
+5. [Linear design refresh](https://linear.app/now/behind-the-latest-design-refresh) — the current task is visually prominent while advanced actions recede.
 
-The page does not copy their layouts or assets. It uses a PCSS-branded, responsive two-step studio with an actionable report.
+The page does not copy their layouts or assets. It uses a PCSS-branded, responsive sequence with an actionable report.

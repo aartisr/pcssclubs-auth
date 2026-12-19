@@ -13,8 +13,8 @@ The Google client secret, Lab access key, and administrator key are **different*
 
 The portal must be connected before club owners can use its school sign-in to request credentials. **Do not use the club request page for `pcssclubs.org`.** That page is for club subdomains.
 
-1. **Create the portal client in PCSS Clubs Auth.** Its client ID is `portal-prod`, callback is `https://pcssclubs.org/api/auth/callback`, and post logout URL is `https://pcssclubs.org/`. A broker administrator can use **Issue a client secret** at `https://auth.pcssclubs.org/lab` after unlocking the Lab **and** completing a broker school sign-in. If **Start simulated club login** is enabled, use it to establish that sign-in. Enter the separate administrator key and create the client. Copy the new secret immediately.
-2. **If the Lab says “Setup needed,” finish its one-time setup.** Set `AUTH_LAB_CLIENT_SECRET` to a separate stable random value in the **auth broker's Vercel Production environment** and redeploy. The build creates or verifies `auth-lab` in Neon. Reload the Lab and use **Start simulated club login**. The ignored local `.env.prod` has a generated value you can copy, but Vercel does not load that file automatically.
+1. **Create the portal client in PCSS Clubs Auth.** Its client ID is `portal-prod`, callback is `https://pcssclubs.org/api/auth/callback`, and post logout URL is `https://pcssclubs.org/`. A broker administrator can use **Issue a client secret** at `https://auth.pcssclubs.org/lab` after unlocking the Lab **and** completing a broker school sign-in. Choose **Sign in with school Google** in step 1. When you return and see **School sign-in complete**, enter the separate administrator key in step 2 and create the client. Copy the new secret immediately.
+2. **If the Lab says “Setup needed,” finish its one-time setup.** Set `AUTH_LAB_CLIENT_SECRET` to a separate stable random value in the **auth broker's Vercel Production environment** and redeploy. The build creates or verifies `auth-lab` in Neon. Reload the Lab and choose **Sign in with school Google**. The ignored local `.env.prod` has a generated value you can copy, but Vercel does not load that file automatically.
 
    An administrator can instead bootstrap the portal directly using the CLI from the **`pcssclubs-auth` repo** on a computer that can reach Production Neon:
 
@@ -55,7 +55,7 @@ Start sign-in **from the website**, not from Google or the broker URL. The brows
 
 | Problem | Next step |
 |---|---|
-| Lab says “Sign in with a verified school account” | Unlocking the Lab does not sign you in. Use **Start simulated club login** with your school account. If it says **Setup needed**, add the Lab client secret to Vercel and redeploy as in Path A, step 2. |
+| Lab says “Sign in with a verified school account” | Unlocking the Lab does not sign you in. Choose **Sign in with school Google** in step 1. If it says **Setup needed**, add the Lab client secret to Vercel and redeploy as in Path A, step 2. |
 | Club request page says “Setup is still in progress” | The broker administrator must enable its [club-owner workflow](CLUB_OWNER_CREDENTIALS.md#before-opening-requests) in Vercel and redeploy. |
 | Club request page asks you to sign in again | The portal may still sign in directly with Google. Finish path A, then sign in to the portal again. |
 | Broker says the client or callback is invalid | Compare the client ID and callback URL with the broker registration, character for character. |
