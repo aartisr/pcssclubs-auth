@@ -2,9 +2,10 @@ import type { Context } from 'hono';
 import type { AuthConfig } from '../config.js';
 import type { Store } from '../storage/store.js';
 import { labReady, type LabCheck, type LabView } from './domain.js';
-import { labAuthorized } from './security.js';
+import { labAuthorized, writeLabCookie } from './security.js';
 import { labStyles } from './styles.js';
 import { schoolUser } from '../club-requests/identity.js';
+import { newToken } from '../storage/crypto.js';
 
 function escapeHtml(value: string) {
   const entities: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
@@ -72,7 +73,7 @@ function checkPanel(view: LabView) {
   </section>`;
 }
 
-function simulationPanel(config: AuthConfig, ready: boolean, schoolSignedIn: boolean, secretVisible: boolean) {
+function simulationPanel(config: AuthConfig, ready: boolean, schoolSignedIn: boolean, secretVisible: boolean, startToken: string | null) {
   const hint = config.NODE_ENV === 'production'
     ? 'Lab sign-in is not ready. Ask the site administrator to check AUTH_LAB_CLIENT_SECRET in Vercel Production and redeploy.'
     : 'The local memory fixture should be ready; check the broker configuration.';
@@ -84,7 +85,9 @@ function simulationPanel(config: AuthConfig, ready: boolean, schoolSignedIn: boo
       ? 'Your school account is verified on this broker. You can now issue a client secret below or run the login check again.'
       : 'Use this button first. Google will verify your school account, and the Lab will check the broker sign-in before you create a client.'}</p>
     ${schoolSignedIn ? '<p class="signed-in" role="status"><span aria-hidden="true">✓</span> School sign-in complete</p>' : ''}
-    <form action="/lab/start" method="post"><button class="primary" type="submit" ${ready && !secretVisible ? '' : 'disabled'}>${schoolSignedIn ? 'Run sign-in check again' : 'Sign in with school Google'} <span aria-hidden="true">↗</span></button></form>
+    ${ready && !secretVisible && startToken
+      ? `<a class="primary" href="/lab/start?token=${encodeURIComponent(startToken)}">${schoolSignedIn ? 'Run sign-in check again' : 'Sign in with school Google'} <span aria-hidden="true">↗</span></a>`
+      : `<p class="unavailable">${secretVisible ? 'Copy the one-time secret below before leaving this page.' : 'Sign-in is unavailable until Lab setup is complete.'}</p>`}
     <p class="fine-print">${secretVisible ? 'Copy your new client secret below before leaving this page.' : ready ? 'This also tests a one-time code and signed identity. No club credentials are used.' : hint}</p>
     <details class="how-it-works"><summary>What does this check?</summary><p>Google confirms your identity. The broker returns a one-time code to the Lab, which exchanges it and verifies the signed ID token.</p></details>
   </section>`;
@@ -125,12 +128,12 @@ function clientAdminPanel(view: LabView, schoolSignedIn: boolean) {
   </section>`;
 }
 
-function document(config: AuthConfig, view: LabView, locked: boolean, ready: boolean, schoolSignedIn: boolean) {
+function document(config: AuthConfig, view: LabView, locked: boolean, ready: boolean, schoolSignedIn: boolean, startToken: string | null) {
   const issuer = escapeHtml(config.origin);
   const environment = config.NODE_ENV === 'production' ? 'Production' : 'Development';
   const secretVisible = Boolean(view.issuedSecret);
   const stage = locked ? 0 : secretVisible ? 3 : schoolSignedIn ? 2 : 1;
-  const content = locked ? gate() : `${results(view)}<div class="journey">${simulationPanel(config, ready, schoolSignedIn, secretVisible)}${config.AUTH_CLIENT_ADMIN_KEY ? clientAdminPanel(view, schoolSignedIn) : ''}${checkPanel(view)}</div>`;
+  const content = locked ? gate() : `${results(view)}<div class="journey">${simulationPanel(config, ready, schoolSignedIn, secretVisible, startToken)}${config.AUTH_CLIENT_ADMIN_KEY ? clientAdminPanel(view, schoolSignedIn) : ''}${checkPanel(view)}</div>`;
   return `<!doctype html>
 <html lang="en"><head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
@@ -160,8 +163,10 @@ export async function renderLabPage(c: Context, config: AuthConfig, store: Store
   const locked = !labAuthorized(c, config);
   const ready = !locked && await labReady(config, store);
   const schoolSignedIn = !locked && Boolean(await schoolUser(c, config, store));
+  const startToken = !locked && ready && !view.issuedSecret ? newToken() : null;
+  if (startToken) writeLabCookie(c, config, 'start', startToken, 300);
   const displayedView = view.simulationSucceeded && config.AUTH_CLIENT_ADMIN_KEY && !schoolSignedIn
     ? { ...view, success: false, message: 'The club sign-in test worked, but this account cannot manage clients. Sign in again with a verified account from an allowed school domain.' }
     : view;
-  return c.html(document(config, displayedView, locked, ready, schoolSignedIn), status);
+  return c.html(document(config, displayedView, locked, ready, schoolSignedIn, startToken), status);
 }

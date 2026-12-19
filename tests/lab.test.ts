@@ -131,6 +131,24 @@ test('lab simulates club authorization, code exchange, and signed token validati
   assert.match(await (await app.request('/lab', { headers: { cookie: replayCookie } })).text(), /Code exchange failed/);
 });
 
+test('lab sign-in link navigates to authorization once without a form submission', async () => {
+  const { config, store, upstream } = setup();
+  const app = createApp(config, store, upstream, await createTokenService(config), () => '127.0.0.1');
+  const page = await app.request('/lab');
+  const html = await page.text();
+  const token = html.match(/href="\/lab\/start\?token=([^"]+)"/)?.[1];
+  const startCookie = page.headers.getSetCookie().find(value => value.includes('pcss-lab-start='))?.split(';', 1)[0];
+  assert.ok(token);
+  assert.ok(startCookie);
+  assert.doesNotMatch(html, /<form action="\/lab\/start"/);
+  assert.equal((await app.request(`/lab/start?token=${token}`)).status, 400);
+  const start = await app.request(`/lab/start?token=${token}`, { headers: { cookie: startCookie } });
+  assert.equal(start.status, 303);
+  assert.match(start.headers.get('location') ?? '', /\/authorize\?/);
+  assert.equal(start.headers.get('referrer-policy'), 'no-referrer');
+  assert.equal(start.headers.getSetCookie().some(value => value.includes('pcss-lab-start=') && value.includes('Max-Age=0')), true);
+});
+
 test('lab requires an access key when configured and never accepts cross-origin unlock', async () => {
   const { config, store, upstream } = setup('A'.repeat(32));
   const app = createApp(config, store, upstream, await createTokenService(config), () => '127.0.0.1');

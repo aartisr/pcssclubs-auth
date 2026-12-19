@@ -140,6 +140,25 @@ export function mountLab(app: Hono, config: AuthConfig, store: Store, tokens: To
     return c.redirect(authorizationUrl, 303);
   });
 
+  app.get('/lab/start', async c => {
+    const missing = available(c);
+    if (missing) return missing;
+    if (!labAuthorized(c, config)) return renderLabPage(c, config, store, { message: 'Unlock the lab before starting a sign-in.' }, 401);
+    const tokens = new URL(c.req.url).searchParams.getAll('token');
+    const expected = readLabCookie<string>(c, config, 'start');
+    clearLabCookie(c, config, 'start');
+    if (tokens.length !== 1 || !tokens[0] || !expected || !verifySecretHash(tokens[0], hashToken(expected))) {
+      return renderLabPage(c, config, store, { message: 'That sign-in link expired. Use the fresh button below to try again.' }, 400);
+    }
+    if (await rateLimited(c, 'start', 10)) return renderLabPage(c, config, store, { message: 'Too many sign-in starts. Try again in a minute.' }, 429);
+    if (!(await labReady(config, store))) return renderLabPage(c, config, store, { message: 'The Lab sign-in is not ready. Ask the site administrator to check its client setup.' }, 400);
+    const { flow, authorizationUrl } = beginSimulation(config);
+    writeLabCookie(c, config, 'flow', flow, 300);
+    c.header('Cache-Control', 'no-store');
+    c.header('Referrer-Policy', 'no-referrer');
+    return c.redirect(authorizationUrl, 303);
+  });
+
   app.get('/lab/callback', async c => {
     const missing = available(c);
     if (missing) return missing;

@@ -451,6 +451,8 @@ details p{color:#b5c2d8;font-size:14px;line-height:1.6}
 .gate p:not(.eyebrow){font-size:16px}
 .skip-link{position:absolute;top:-100px;left:16px;z-index:5;background:#f0c879;color:#211729;padding:10px 16px;border-radius:8px;font-weight:700}
 .skip-link:focus{top:10px}
+.primary:hover{text-decoration:none}
+.unavailable{border:1px solid #f4b17170;background:#f4b17116;color:#f5d2a3;border-radius:11px;padding:14px 16px;font-size:14px;line-height:1.5}
 @media(max-width:700px){.status-strip{grid-template-columns:1fr}.hero{padding-top:40px}.panel,.result-panel{padding:24px}}
 @media(max-width:500px){.shell{padding:0 17px 44px}.hero h1{font-size:39px}.hero p{font-size:16px}.panel-heading{align-items:flex-start}.tiny-badge{white-space:normal}}
 `;

@@ -6,7 +6,7 @@ import type { ClientAddressResolver } from '../http/client-address.js';
 import { decryptSecret, encryptSecret, hashToken, verifySecretHash } from '../storage/crypto.js';
 import type { Store } from '../storage/store.js';
 
-export type LabCookieKind = 'access' | 'flow' | 'result';
+export type LabCookieKind = 'access' | 'flow' | 'result' | 'start';
 
 function cookieName(config: AuthConfig, kind: LabCookieKind) {
   return `${config.origin.startsWith('https:') ? '__Host-' : ''}pcss-lab-${kind}`;
