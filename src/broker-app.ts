@@ -224,7 +224,7 @@ export function createApp(
     const prompt = singleParameter(url.searchParams, 'prompt');
     if (!isValidOpaqueValue(clientState) || !isValidOpaqueValue(downstreamNonce)
       || responseType !== 'code' || challengeMethod !== 'S256' || !isValidPkceChallenge(challenge) || !scopes
-      || (url.searchParams.has('prompt') && prompt !== 'login')) {
+      || (url.searchParams.has('prompt') && prompt !== 'login' && prompt !== 'none')) {
       return c.json({ error: 'invalid_authorization_request' }, 400);
     }
 
@@ -238,6 +238,14 @@ export function createApp(
           if (user && !user.disabled) return c.redirect(await createCodeRedirect(store, downstreamFlow, user));
         }
       }
+    }
+
+    if (prompt === 'none') {
+      const target = new URL(redirectUri);
+      target.searchParams.set('error', 'login_required');
+      target.searchParams.set('state', clientState);
+      c.header('Cache-Control', 'no-store');
+      return c.redirect(target.href);
     }
 
     const state = newToken();

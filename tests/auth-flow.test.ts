@@ -205,6 +205,23 @@ test('authorization flow binds state, nonce, redirect, and PKCE through one-time
   assert.equal(reusedCallback.origin + reusedCallback.pathname, 'http://localhost:3000/api/auth/callback');
   assert.equal(upstreamBegins, 1);
 
+  const silentAuthorize = new URLSearchParams(authorize);
+  silentAuthorize.set('prompt', 'none');
+  const silentGuest = await app.request(`/authorize?${silentAuthorize}`);
+  assert.equal(silentGuest.status, 302);
+  const silentGuestCallback = new URL(silentGuest.headers.get('location')!);
+  assert.equal(silentGuestCallback.origin + silentGuestCallback.pathname, 'http://localhost:3000/api/auth/callback');
+  assert.equal(silentGuestCallback.searchParams.get('error'), 'login_required');
+  assert.equal(silentGuestCallback.searchParams.get('state'), 'client-state');
+  assert.equal(silentGuest.headers.get('cache-control'), 'no-store');
+  assert.equal(upstreamBegins, 1);
+  const silentMember = await app.request(`/authorize?${silentAuthorize}`, {
+    headers: { cookie: `__Host-pcss-auth-session=${sessionCookieValue}` }
+  });
+  assert.equal(silentMember.status, 302);
+  assert.ok(new URL(silentMember.headers.get('location')!).searchParams.has('code'));
+  assert.equal(upstreamBegins, 1);
+
   const rejectedLogout = await app.request('/logout?client_id=robotics&post_logout_redirect_uri=https%3A%2F%2Fevil.example%2F', {
     headers: { cookie: `__Host-pcss-auth-session=${sessionCookieValue}` }
   });
