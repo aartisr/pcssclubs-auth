@@ -357,4 +357,4 @@ See [docs/OPERATIONS.md](docs/OPERATIONS.md) for cleanup behavior, rate limits, 
 
 ## Authorship and AI acknowledgment
 
-The original idea for PCSS Clubs Auth, its direction and design, and the responsibility for using AI with care belong to **Aarti S. Ravikumar**. AI tools assisted with development, testing, documentation, and refinement. Their assistance is acknowledged openly; the vision, decisions, and accountability remain the author's.
+The original idea for PCSS Clubs Auth, its direction and design, and the responsibility for using AI with care belong to **[Aarti S. Ravikumar](https://ai-aarti.com)**. AI tools assisted with development, testing, documentation, and refinement. Their assistance is acknowledged openly; the vision, decisions, and accountability remain the author's.
