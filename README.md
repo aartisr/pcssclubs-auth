@@ -1,24 +1,26 @@
 # PCSS Clubs Auth
 
-Central authentication broker for the PCSS Clubs application family.
+**One school sign-in. Separate, accountable club websites.**
 
-PCSS Clubs Auth sits between club applications and the organization’s upstream OpenID Connect (OIDC) identity provider. It authenticates a user through OIDC, then gives the requesting application a short-lived, one-time authorization code. Each club application exchanges that code and creates its own local session and authorization model.
+PCSS Clubs Auth is the OpenID Connect (OIDC) broker for `pcssclubs.org` and approved club sites. It verifies identity with the upstream provider, then gives the requesting website a short-lived, one-time authorization code. That website exchanges the code, creates its own session, and decides what the person may do there. Cookies, editor permissions, and application data stay with each website.
 
-This keeps authentication centralized without sharing application cookies, editor permissions, or application databases across club sites.
+Deploying the broker does not switch a website's login automatically. The portal and every club site need their own registered broker client, exact callback URL, server-side secret, and complete integration test.
 
 ## Start here
 
 | Your goal | Go to |
 |---|---|
-| Connect the central portal or any club website to shared login | [Connect an application](docs/CONNECT_AN_APPLICATION.md) |
+| Connect `pcssclubs.org` or an individual club website | **[Website integration guide](docs/CONNECT_AN_APPLICATION.md)** |
+| Request, approve, or claim a club's credentials | [Club-owner credentials](docs/CLUB_OWNER_CREDENTIALS.md) |
 | Run the broker on your computer without a database | [Quick start](#quick-start) |
 | Check a club client ID, secret, and callback, then try a simulated sign-in | [Club Login Lab](docs/CLUB_LOGIN_LAB.md) |
 | Connect a development Neon database | [Neon local setup](docs/NEON_LOCAL_SETUP.md) |
 | Configure Google, Neon, and Vercel for Production | [Vercel setup](docs/VERCEL_SETUP.md) |
 | Determine whether a deployment is actually working | [Verify the production deployment](#verify-the-production-deployment) |
 | Operate or troubleshoot a deployed broker | [Operations runbook](docs/OPERATIONS.md) |
+| Understand architecture and extension contracts | [Technical documentation](docs/README.md) |
 
-**Integration status:** This repository is the broker. Deploying it does not change any website's login automatically. The central portal's source supports broker mode, but its Production client registration and Vercel settings must be completed and tested. Each club application also needs its own registration and broker integration. The Club Login Lab tests the broker using its dedicated test client; it does not create a session in a club application.
+**Integration status:** The central portal's source supports broker mode, but its Production client registration and Vercel settings must be completed and tested. Each club application also needs its own registration and broker integration. The Club Login Lab tests the broker using its dedicated test client; it does not create a session in a club application.
 
 ## What this service does
 
@@ -134,7 +136,7 @@ The memory store includes two development-only clients:
 
 The Robotics app now defaults to port 3010 and uses the second client. Never reuse either fixture or secret outside local development.
 
-A downstream application must use response_type=code, the registered client ID, the exact redirect URI, a generated state, a generated nonce, a PKCE S256 code challenge, and scopes from openid, profile, and email. It must validate state, exchange the code once, validate returned tokens, and create its own local session.
+A downstream application must use `response_type=code`, the registered client ID, the exact redirect URI, a generated state, a generated nonce, a PKCE S256 code challenge, and scopes from `openid`, `profile`, and `email`. It must validate state, exchange the code once from its server, verify the ID token's signature and claims, and create its own local session. Follow the [application implementation contract](docs/CONNECT_AN_APPLICATION.md#application-implementation-contract).
 
 ## Configuration reference
 
@@ -165,6 +167,7 @@ The service loads .env.local and then .env. Existing process environment variabl
 | AUTH_ALLOWED_EMAIL_DOMAINS | unrestricted | Comma-separated domains requiring a verified email address. |
 | AUTH_LAB_ACCESS_KEY | disabled in production | A 32+ character operator key that enables the Club Login Lab in production. |
 | AUTH_LAB_CLIENT_SECRET | local fixture in development memory mode | Stable secret for the dedicated `auth-lab` client. When set on Vercel, the build creates or verifies that client for production simulation. |
+| AUTH_CLIENT_ADMIN_KEY | disabled | Separate 32+ character key for guarded client creation, secret rotation, and club request review. Must differ from `AUTH_LAB_ACCESS_KEY`. |
 
 ### Durable and scheduled-operation settings
 

@@ -1,6 +1,15 @@
 # PCSS Clubs Central Authentication
 
-For a first run and a map of the guides, begin with the [repository README](../README.md#start-here). To connect the portal or a club website, use [Connect an application](CONNECT_AN_APPLICATION.md). For exact local and Vercel broker configuration, use [Vercel setup](VERCEL_SETUP.md). This page explains the broker's design and extension contracts.
+For a first run, begin with the [repository README](../README.md#start-here). For `pcssclubs.org` or an individual club website, follow the [website integration guide](CONNECT_AN_APPLICATION.md). This page explains the broker's design and extension contracts.
+
+| Task | Guide |
+| --- | --- |
+| Connect a website and verify its own session | [Website integration](CONNECT_AN_APPLICATION.md) |
+| Deploy the broker with Google, Neon, and Vercel | [Vercel setup](VERCEL_SETUP.md) |
+| Request, approve, claim, or rotate club credentials | [Club-owner credentials](CLUB_OWNER_CREDENTIALS.md) |
+| Check a registration or simulate a broker login | [Club Login Lab](CLUB_LOGIN_LAB.md) |
+| Configure a development database | [Neon local setup](NEON_LOCAL_SETUP.md) |
+| Run or troubleshoot production | [Operations](OPERATIONS.md) |
 
 This project is a standalone authentication broker for the PCSS Clubs application family. It is intentionally independent from any individual club application and hosting provider.
 

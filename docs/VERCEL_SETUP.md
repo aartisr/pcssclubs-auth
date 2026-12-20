@@ -100,7 +100,7 @@ Generate a stable PKCS#8 RSA private key of at least 2048 bits and store it in V
 2. Add `auth.pcssclubs.org` as the Production domain for the broker project. Point the DNS records where Vercel instructs; confirm its certificate is valid and that the domain resolves to **this project**, not to the portal or Robotics project. Keep `AUTH_ORIGIN` exactly `https://auth.pcssclubs.org` without a trailing path.
 3. Set the following environment variables in the Vercel **Production** environment. Mark credentials and keys as sensitive/encrypted in the dashboard. Do not enter placeholder values.
 
-   An ignored local `.env.prod` in this checkout holds separate Production Google/Neon credentials and generated Production secrets. Run `npm run config:verify-prod` before copying values into Vercel. The validator checks shape, matching pooled/direct Neon endpoints, signing key, and separation from `.env.local` without printing secrets. Vercel does **not** load `.env.prod` automatically; enter its values in the dashboard's Production environment, and redeploy after changes. Do not commit, upload, or paste the file itself. The optional `AUTH_LAB_CLIENT_SECRET` can only be filled after provisioning the dedicated lab client.
+   An ignored local `.env.prod` in this checkout holds separate Production Google/Neon credentials and generated Production secrets. Run `npm run config:verify-prod` before copying values into Vercel. The validator checks shape, matching pooled/direct Neon endpoints, signing key, and separation from `.env.local` without printing secrets. Vercel does **not** load `.env.prod` automatically; enter its values in the dashboard's Production environment, and redeploy after changes. Do not commit, upload, or paste the file itself. Generate a separate stable `AUTH_LAB_CLIENT_SECRET` before deployment if you want the build to create the dedicated lab client; if that client was already provisioned manually, use its existing issued secret instead.
 
    | Variable | Production value |
    | --- | --- |
@@ -150,19 +150,17 @@ These instructions describe the required project settings; verify the actual Ver
 
 After PostgreSQL migrations, register each client against the **same environment's** broker database. The CLI prints each generated client secret once; store it in the respective application's server-side deployment secrets. Use a distinct client ID per app and environment.
 
-```sh
-npm run client:provision -- --client-id portal --display-name "Pioneer Clubs" \
-  --redirect-uri https://pcssclubs.org/api/auth/callback \
-  --logout-uri https://pcssclubs.org/
+The portal's Production client ID is `portal-prod`. Create it through the guarded Lab administrator flow in the [website integration guide](CONNECT_AN_APPLICATION.md#connect-the-central-portal), or use the CLI alternative there when direct database access is appropriate. Register Robotics separately only after its broker integration and exact callback have been confirmed. For example:
 
-npm run client:provision -- --client-id robotics --display-name "PCSS II Robotics" \
+```sh
+npm run client:provision -- --client-id robotics-prod --display-name "PCSS II Robotics" \
   --redirect-uri https://pcssii.robotics.pcssclubs.org/api/auth/callback \
   --logout-uri https://pcssii.robotics.pcssclubs.org/
 ```
 
 These commands require `AUTH_STORAGE=postgres` and the Production `DATABASE_URL` in the process environment. Never use the local `local-client-secret` fixture in the database or deployments. For local persistent integration, create a **separate local database**, apply migrations, and provision local portal/Robotics callbacks, using the actual ports. If the central portal runs concurrently with Robotics, use portal port 3001; the Robotics app currently defaults to port 3010, so register that exact callback for local testing.
 
-The central portal's source supports `OIDC_IDENTITY_SOURCE=broker`; its Production environment still needs the broker-issued `portal-prod` secret and the portal settings in [Connect an application](CONNECT_AN_APPLICATION.md#path-a-connect-the-central-portal). Verify Robotics' broker integration separately before changing its Production issuer. Preserve each application's school-member and editor checks when switching to broker-issued identity. Test login, token validation, logout, and denied-account flows in each app before retiring its direct-Google settings.
+The central portal's source supports `OIDC_IDENTITY_SOURCE=broker`; its Production environment still needs the broker-issued `portal-prod` secret and the portal settings in [Connect an application](CONNECT_AN_APPLICATION.md#connect-the-central-portal). Verify Robotics' broker integration separately before changing its Production issuer. Preserve each application's school-member and editor checks when switching to broker-issued identity. Test login, token validation, logout, and denied-account flows in each app before retiring its direct-Google settings.
 
 ## E. Production verification
 
