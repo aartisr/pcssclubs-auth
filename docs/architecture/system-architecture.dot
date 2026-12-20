@@ -1,0 +1,29 @@
+digraph G {
+  graph [rankdir=LR, bgcolor="transparent", pad="0.35", nodesep="0.42", ranksep="0.85", splines=ortho, fontname="Arial", label="PCSS Clubs | system architecture", labelloc=t, fontsize=25, fontcolor="#14243A"];
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=12, margin="0.18,0.13", color="#ABB8C7", fillcolor="#FFFFFF", fontcolor="#14243A"];
+  edge [fontname="Arial", fontsize=10, color="#55728F", fontcolor="#365470", arrowsize=0.65];
+
+  browser [label="Student / advisor / editor\nBrowser", fillcolor="#E7F2FB", color="#4482B4"];
+  subgraph cluster_apps {
+    label="Relying-party websites: separate application trust boundaries"; labelloc=t; fontsize=15; fontcolor="#14243A"; color="#9DB6C9"; style="rounded,dashed";
+    portal [label="pcssclubs.org\nclient: portal-prod\nlocal session + portal roles/data", fillcolor="#EDF5FB"];
+    club1 [label="club A.pcssclubs.org\nunique client + exact callback\nlocal session + club A roles/data", fillcolor="#EDF5FB"];
+    club2 [label="club B.pcssclubs.org\nunique client + exact callback\nlocal session + club B roles/data", fillcolor="#EDF5FB"];
+  }
+  subgraph cluster_broker {
+    label="auth.pcssclubs.org | shared OIDC broker"; labelloc=t; fontsize=15; fontcolor="#14243A"; color="#277D83"; style="rounded";
+    broker [label="Authorize / callback / token\nJWKS / userinfo / logout\nclub request + admin workflow", fillcolor="#DDF2EF", color="#277D83"];
+    postgres [label="PostgreSQL / Neon\nclients, users, flows, codes\nsessions, requests, audit, limits", fillcolor="#E7F5F2", color="#7FA9A3"];
+  }
+  google [label="School Google OIDC\nidentity verification", fillcolor="#FFF1D6", color="#D9A53D"];
+
+  browser -> portal [label="visit / sign in"];
+  browser -> club1 [label="visit / sign in"];
+  browser -> club2 [label="visit / sign in"];
+  portal -> broker [label="OIDC code + PKCE\nserver-side token exchange"];
+  club1 -> broker [label="OIDC code + PKCE"];
+  club2 -> broker [label="OIDC code + PKCE"];
+  broker -> google [label="upstream OIDC"];
+  google -> broker [label="verified identity"];
+  broker -> postgres [label="durable state"];
+}

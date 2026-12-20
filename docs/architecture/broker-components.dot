@@ -1,0 +1,18 @@
+digraph G {
+  graph [rankdir=LR, bgcolor="transparent", pad="0.35", nodesep="0.42", ranksep="0.75", splines=ortho, fontname="Arial", label="pcssclubs-auth | component diagram", labelloc=t, fontsize=25, fontcolor="#14243A"];
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=11, margin="0.16,0.12", color="#AFC0CD", fillcolor="#FFFFFF", fontcolor="#14243A"];
+  edge [fontname="Arial", fontsize=10, color="#55728F", arrowsize=0.65];
+  host [label="Host adapter\nNode/container: node-server.ts\nor Vercel: index.ts", fillcolor="#E7F2FB"];
+  compose [label="Composition root\nservice.ts / createService", fillcolor="#DBEEFA", color="#4482B4"];
+  app [label="Hono routes\nbroker-app.ts\n/authorize /callback\n/oauth/token /userinfo /logout\n/health /discovery /JWKS", fillcolor="#DDF2EF", color="#277D83"];
+  requests [label="Club request routes\nrequest / review / claim / rotate", fillcolor="#E7F5F2"];
+  lab [label="Operator Lab routes\nclient checks / simulation / admin", fillcolor="#E7F5F2"];
+  upstream [label="UpstreamOidc port\noidc/upstream.ts\nGoogle discovery + verified callback", fillcolor="#FFF1D6", color="#D9A53D"];
+  tokens [label="TokenService port\ntokens/token-service.ts\nRS256 ID/access tokens + JWKS", fillcolor="#FFF1D6", color="#D9A53D"];
+  store [label="Store port\nstorage/store.ts\natomic codes/flows, users, sessions,\nclients, requests, audit, rate limits", fillcolor="#EEE9F8", color="#8A78B2"];
+  pg [label="PostgreSQL adapter\nproduction durable store", fillcolor="#F4F0FA"];
+  mem [label="Memory adapter\nlocal development only", fillcolor="#F4F0FA"];
+  provider [label="School Google OIDC", fillcolor="#FFF7E8"];
+  db [label="PostgreSQL / Neon", fillcolor="#F4F0FA"];
+  host -> compose; compose -> app; app -> requests; app -> lab; compose -> upstream; compose -> tokens; compose -> store; upstream -> provider; store -> pg; store -> mem; pg -> db;
+}
