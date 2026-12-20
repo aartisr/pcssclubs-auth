@@ -2,7 +2,7 @@
 
 These diagrams describe the intended integration of `pcssclubs.org`, `auth.pcssclubs.org`, and approved club websites. They reflect this repository's implementation and integration guide; they do **not** assert that every production client has been connected and verified.
 
-The [eight-slide management demo](pcssclubs-auth-management-demo.pdf) explains the flow, controls, club onboarding, and rollout checks for a school leadership audience.
+The [nine-slide management demo](pcssclubs-auth-management-demo.pdf) explains the flow, controls, club onboarding, rollout checks, and authorship for a school leadership audience.
 
 ## System architecture
 
@@ -32,3 +32,7 @@ An approved club host needs a working HTTPS callback. A verified school account 
 ## Rollout status
 
 The broker flow and local tests are implemented. The repository states that the Production portal client, its deployment settings, and each club integration require registration and complete end-to-end verification. The Lab's simulation uses its own test client and cannot prove that a portal or club application created a session. See [integration guide](../CONNECT_AN_APPLICATION.md) and [operations guide](../OPERATIONS.md).
+
+## Authorship and AI acknowledgment
+
+The original idea, direction, and design are the work of **Aarti S. Ravikumar**, who is responsible for the project's use of AI. AI tools assisted with development, testing, documentation, and these presentation materials. The choices made with that assistance, and the accountability for them, remain with the author.
