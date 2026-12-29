@@ -1,360 +1,194 @@
 # PCSS Clubs Auth
 
-**One school sign-in. Separate, accountable club websites.**
+**One school sign-in. Independent, accountable club websites.**
 
-PCSS Clubs Auth is the OpenID Connect (OIDC) broker for `pcssclubs.org` and approved club sites. It verifies identity with the upstream provider, then gives the requesting website a short-lived, one-time authorization code. That website exchanges the code, creates its own session, and decides what the person may do there. Cookies, editor permissions, and application data stay with each website.
+PCSS Clubs Auth is the OpenID Connect (OIDC) service for the [Pioneer Clubs portal](https://github.com/aartisr/pcss-clubs) and approved club sites such as [PCSS II Robotics](https://github.com/aartisr/pcss-robotics). It verifies a school account through an upstream identity provider, then gives each connected website a secure way to sign that person in.
 
-Deploying the broker does not switch a website's login automatically. The portal and every club site need their own registered broker client, exact callback URL, server-side secret, and complete integration test.
+Each website keeps its own session, content, and editor permissions. Sign-in proves **who someone is**; it does not make them an editor of every club.
 
-## Start here
+> **Rollout status:** The broker and application integration code exist. A production website is connected only after its own client registration, deployment settings, and complete browser sign-in test. The Club Login Lab tests the broker with a dedicated test client; a successful Lab run does not prove that the portal or a club site created a session.
 
-| Your goal | Go to |
-|---|---|
-| Connect `pcssclubs.org` or an individual club website | **[Website integration guide](docs/CONNECT_AN_APPLICATION.md)** |
-| Request, approve, or claim a club's credentials | [Club-owner credentials](docs/CLUB_OWNER_CREDENTIALS.md) |
-| Run the broker on your computer without a database | [Quick start](#quick-start) |
-| Check a club client ID, secret, and callback, then try a simulated sign-in | [Club Login Lab](docs/CLUB_LOGIN_LAB.md) |
-| Connect a development Neon database | [Neon local setup](docs/NEON_LOCAL_SETUP.md) |
-| Configure Google, Neon, and Vercel for Production | [Vercel setup](docs/VERCEL_SETUP.md) |
-| Determine whether a deployment is actually working | [Verify the production deployment](#verify-the-production-deployment) |
-| Operate or troubleshoot a deployed broker | [Operations runbook](docs/OPERATIONS.md) |
-| Understand architecture and extension contracts | [Technical documentation](docs/README.md) |
+## Choose your path
 
-**Integration status:** The central portal's source supports broker mode, but its Production client registration and Vercel settings must be completed and tested. Each club application also needs its own registration and broker integration. The Club Login Lab tests the broker using its dedicated test client; it does not create a session in a club application.
+| I want to… | Start here |
+| --- | --- |
+| Understand the design | [How sign-in works](#how-sign-in-works) |
+| Run the broker locally | [Local quick start](#local-quick-start) |
+| Connect the portal or a club website | [Connect a website](docs/CONNECT_AN_APPLICATION.md) |
+| Request or approve club credentials | [Club-owner credentials](docs/CLUB_OWNER_CREDENTIALS.md) |
+| Check a client and simulate a login | [Club Login Lab](docs/CLUB_LOGIN_LAB.md) |
+| Deploy with Google, Neon, and Vercel | [Vercel setup](docs/VERCEL_SETUP.md) |
+| Operate or troubleshoot a deployment | [Operations runbook](docs/OPERATIONS.md) |
 
-## What this service does
+## How sign-in works
 
-- Delegates identity verification to an upstream OIDC provider.
-- Supports Authorization Code + PKCE for downstream applications.
-- Requires exact, registered redirect and logout URI matches.
-- Issues short-lived, one-time authorization codes.
-- Provides signed RS256 ID and access tokens plus a JWKS endpoint.
-- Maintains local sessions and user identities.
-- Applies endpoint-specific rate limits.
-- Supports development in memory and durable operation with PostgreSQL.
-- Runs as a standard Node.js server, container, or optional Vercel adapter.
-- Provides a Club Login Lab at `/lab` for guarded client registration checks and a simulated club sign-in.
+There are **two OIDC connections**: the broker is a client of the school's identity provider, and each website is a client of the broker.
 
-The service does not own club-specific editor permissions. Downstream applications remain responsible for local authorization decisions.
+```text
+Portal or club site ── 1. Request sign-in ──▶ PCSS Clubs Auth
+                                               │
+                           2. If needed, send the person to school Google
+                                               │
+                         3. Google returns to the broker's /callback
+                                               │
+Portal or club site ◀── 4. One-time code ──────┘
+         │
+         └── 5. Its server exchanges the code, verifies the signed ID token,
+                applies its own permissions, and creates its own session.
+```
 
-## Quick start
+The website starts **Authorization Code + PKCE** with its registered client ID, exact callback URL, random `state` and `nonce`, and an S256 code challenge. The broker validates the client and either uses an existing broker session or sends the person to the upstream provider. After verifying the provider's response and any configured school-email restriction, it returns a short-lived, one-time code to the website's callback. The website exchanges that code **from its server**, using its own client secret and PKCE verifier. It validates the broker's signed ID token against the broker's public keys and checks issuer, audience, expiry, and nonce.
 
-This is the fastest local path. It uses in-memory storage, so no database is required.
+The provider's callback is `https://auth.pcssclubs.org/callback`; the portal's callback is `https://pcssclubs.org/api/auth/callback`. A club has its **own** callback registered with the broker. These addresses have different owners and must match their registrations exactly.
 
-### 1. Prerequisites
+An existing broker session can let a second connected site sign in without another Google prompt. That site still performs its own code exchange and creates its own session. Shared sign-in does **not** share application cookies or editor rights. [See the architecture diagrams](docs/architecture/README.md).
 
-- Node.js 22 or newer
-- npm
-- An upstream OIDC client, if you want to exercise a real browser login
+## Local quick start
 
-Install dependencies:
+This path runs the broker with in-memory storage. It needs **Node.js 22+**, npm, and a Google Web application OIDC client for a real browser login. Memory data disappears on restart and is rejected in production.
 
-    npm ci
+### 1. Install and configure
 
-Dependencies and the committed lockfile use the public npm registry. For local development behind Optum's Artifactory, copy `.npmrc.local.example` to the ignored `.npmrc` and use your approved local npm credentials. See [npm registry setup](docs/NPM_REGISTRIES.md). Vercel and container builds use the public registry.
+```sh
+npm ci
+cp -n .env.example .env.local
+```
 
-### 2. Create local configuration
-
-Copy `.env.example` to `.env.local` in the repository root if `.env.local` does not already exist. Keep the file out of Git. Fill its blank secret fields and verify these values:
-
-On Windows PowerShell, the first-time copy is `if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }`; then open it with `notepad .env.local`. On macOS or Linux, use `cp -n .env.example .env.local` and your editor. Do not overwrite a file that already holds local credentials.
+On Windows PowerShell, use `if (-not (Test-Path .env.local)) { Copy-Item .env.example .env.local }` instead of `cp -n`. Keep an existing `.env.local`; it may contain credentials. The file is Git-ignored. In it, set:
 
 ```dotenv
 NODE_ENV=development
 AUTH_ORIGIN=http://localhost:4000
-UPSTREAM_OIDC_ISSUER=https://accounts.google.com
-UPSTREAM_OIDC_CLIENT_ID=YOUR_DEVELOPMENT_GOOGLE_WEB_CLIENT_ID
-UPSTREAM_OIDC_CLIENT_SECRET=YOUR_DEVELOPMENT_GOOGLE_WEB_CLIENT_SECRET
-AUTH_SESSION_SECRET=YOUR_GENERATED_32_BYTE_BASE64URL_SECRET
 AUTH_STORAGE=memory
-AUTH_COOKIE_NAME=pcss-auth-session
+UPSTREAM_OIDC_ISSUER=https://accounts.google.com
+UPSTREAM_OIDC_CLIENT_ID=YOUR_GOOGLE_WEB_CLIENT_ID
+UPSTREAM_OIDC_CLIENT_SECRET=YOUR_GOOGLE_WEB_CLIENT_SECRET
+AUTH_SESSION_SECRET=YOUR_RANDOM_32_BYTE_BASE64URL_SECRET
 AUTH_ALLOWED_EMAIL_DOMAINS=pioneercss.org
 ```
 
-Generate a valid session secret:
+Generate the session secret with:
 
-    node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
 
-Replace `AUTH_SESSION_SECRET` with the output. It must be exactly 32 random bytes encoded as base64url. Use a separate Google *Web application* client for the broker's development callback. Keep its secret in `.env.local`, not in a browser-exposed variable. Existing process environment variables take precedence over `.env.local`.
+Paste the result into `AUTH_SESSION_SECRET`. Use development Google credentials and keep the secret server-side. Existing process environment variables override `.env.local`.
 
-### 3. Register the broker with your OIDC provider
+### 2. Register Google's callback
 
-In the Google Web application client's **Authorized redirect URIs**, add this exact callback URL:
+Add **exactly** `http://localhost:4000/callback` to the Google Web application's authorized redirect URIs. This is the provider-to-broker callback; a club callback is registered separately with the broker. The upstream provider must offer standard OIDC discovery metadata.
 
-    http://localhost:4000/callback
+### 3. Start and check the broker
 
-This is Google's return address *to the broker*. A club application's callback is a separate URL registered *with the broker*. The issuer must expose standard OIDC discovery metadata; the broker uses it to find the authorization endpoint, token endpoint, and JWKS.
+```sh
+npm run dev
+```
 
-### 4. Start and verify the service
+In another terminal:
 
-    npm run dev
+```sh
+curl http://localhost:4000/health/ready
+curl http://localhost:4000/.well-known/openid-configuration
+```
 
-The server listens on `http://localhost:4000` by default. To use another port, change `PORT` **and** `AUTH_ORIGIN` to the same port, and register the matching `/callback` URL with Google. For example, on macOS or Linux:
+PowerShell users should run `curl.exe` instead of `curl`. Readiness should return HTTP 200 with `"ok":true`. Discovery should report `http://localhost:4000` as the issuer. These checks prove that the broker and store respond; **they do not test Google sign-in**.
 
-    PORT=4100 AUTH_ORIGIN=http://localhost:4100 npm run dev
+Open `http://localhost:4000/lab` and run **Start simulated club login** to test the provider → broker → Lab path. Then start sign-in **from the actual portal or club site** to verify that site's client registration, callback, local session, and permissions. [The Lab guide](docs/CLUB_LOGIN_LAB.md) walks through both levels of checking.
 
-In a second terminal, verify the service:
+If you change the port, change `PORT`, `AUTH_ORIGIN`, and the Google callback together. For example, port 4100 requires `AUTH_ORIGIN=http://localhost:4100` and `http://localhost:4100/callback` in Google.
 
-    curl http://localhost:4000/health
-    curl http://localhost:4000/health/live
-    curl http://localhost:4000/health/ready
+### Local website clients
 
-On Windows PowerShell, use `curl.exe "http://localhost:4000/health/ready"` instead of the `curl` alias.
+The memory store includes these **development-only** registrations:
 
-Expected response:
+| Client ID | Secret | Exact callback |
+| --- | --- | --- |
+| `robotics` | `local-client-secret` | `http://localhost:3000/api/auth/callback` |
+| `robotics-3010` | `local-robotics-3010-secret` | `http://localhost:3010/api/auth/callback` |
 
-    {"ok":true,"service":"pcssclubs-auth"}
+The Robotics app defaults to port 3010. Each fixture's logout return is its site's root URL. Never deploy these credentials. For distinct local clients or durable multi-site testing, use PostgreSQL and [provision each client](#postgresql-and-client-registration).
 
-These responses prove that the broker process and its current store respond. They do not prove that the Google client ID, secret, or callback work. Open `http://localhost:4000/lab`, choose **Start simulated club login**, and complete Google sign-in for the next check. The lab uses its own development client; the [lab guide](docs/CLUB_LOGIN_LAB.md) explains how to check a specific club registration. In-memory mode is development-only; it resets whenever the process restarts and is rejected in production.
+## Connect a website
 
-## Understand the login flow
+Follow the [website integration guide](docs/CONNECT_AN_APPLICATION.md) for the portal, Robotics, or another approved site. Each independent website and environment needs:
 
-There are two separate OIDC relationships:
+1. Its **own broker client ID and generated secret**, stored only in server-side settings.
+2. An **exact registered callback and logout URL**. Production URLs use HTTPS.
+3. A server-side Authorization Code + PKCE integration that validates the broker ID token.
+4. Its **own secure session and permission rules**, including an explicit editor policy.
+5. A real browser test for member access, denied editing, approved editing, and logout.
 
-1. The broker authenticates against the upstream identity provider.
-2. A club application authenticates against this broker.
+The broker holds the upstream Google client credentials. Club websites use broker-issued credentials; they never need the Google client secret. A directory listing or a link to a club site does not connect that site's login automatically.
 
-The local flow is:
+For a new approved club website, a verified school account can [request credentials](docs/CLUB_OWNER_CREDENTIALS.md). A different administrator reviews the club and hostname before the owner claims a one-time secret. That review is separate from approval to create or publish a club website.
 
-    Club application
-      -> GET http://localhost:4000/authorize
-      -> User authenticates at the upstream OIDC provider
-      -> Provider redirects to http://localhost:4000/callback
-      -> Broker redirects to the club application:
-         http://localhost:3000/api/auth/callback?code=...&state=...
+## PostgreSQL and client registration
 
-The upstream provider callback is /callback on the broker. The downstream application callback is registered on the broker’s client record. These are different URLs.
+Use PostgreSQL when sessions and registrations must survive restarts or work across broker instances. Set `AUTH_STORAGE=postgres`, `DATABASE_URL`, and a stable `AUTH_SIGNING_PRIVATE_KEY` (PKCS#8 PEM RSA, at least 2048 bits). For Neon, use the pooled URL at runtime and the matching direct URL for migrations. [Local Neon setup](docs/NEON_LOCAL_SETUP.md) covers the details.
 
-## Built-in local client
+```sh
+npm run db:migrate
+npm run dev
+```
 
-The memory store includes two development-only clients:
+The broker checks database connectivity and does not fall back to memory if PostgreSQL fails. Migrations are transactional and safe to rerun. Register an application against the same database and environment where it will sign in:
 
-| Client ID | Client secret | Redirect URI | Logout URI |
-|---|---|---|---|
-| robotics | local-client-secret | http://localhost:3000/api/auth/callback | http://localhost:3000/ |
-| robotics-3010 | local-robotics-3010-secret | http://localhost:3010/api/auth/callback | http://localhost:3010/ |
+```sh
+npm run client:provision -- \
+  --client-id robotics-local \
+  --display-name "Robotics local" \
+  --redirect-uri http://localhost:3010/api/auth/callback \
+  --logout-uri http://localhost:3010/
+```
 
-The Robotics app now defaults to port 3010 and uses the second client. Never reuse either fixture or secret outside local development.
+The generated secret appears **once**; store it in that website's server-side settings. To rotate, disable, or re-enable a client, use `npm run client:rotate`, `npm run client:disable`, or `npm run client:enable` with `-- --client-id <id>`. The [operations guide](docs/OPERATIONS.md) covers rotation and recovery.
 
-A downstream application must use `response_type=code`, the registered client ID, the exact redirect URI, a generated state, a generated nonce, a PKCE S256 code challenge, and scopes from `openid`, `profile`, and `email`. It must validate state, exchange the code once from its server, verify the ID token's signature and claims, and create its own local session. Follow the [application implementation contract](docs/CONNECT_AN_APPLICATION.md#application-implementation-contract).
+## Production rollout and verification
 
-## Configuration reference
-
-The service loads .env.local and then .env. Existing process environment variables take precedence. These files are loaded by the Node server, Vercel adapter, migration runner, and client administration commands.
-
-### Required settings
-
-| Variable | Description |
-|---|---|
-| AUTH_ORIGIN | Public broker origin. Local HTTP is allowed only for localhost and 127.0.0.1; other environments require HTTPS. |
-| UPSTREAM_OIDC_ISSUER | Issuer URL for the upstream OIDC provider. |
-| UPSTREAM_OIDC_CLIENT_ID | Client ID registered with the upstream provider. |
-| UPSTREAM_OIDC_CLIENT_SECRET | Secret for the upstream OIDC client. |
-| AUTH_SESSION_SECRET | Exactly 32 random bytes encoded as base64url. |
-
-### Runtime and storage settings
-
-| Variable | Default | Description |
-|---|---:|---|
-| NODE_ENV | development | Use production for deployed environments. |
-| AUTH_STORAGE | memory | memory for local development or postgres for durable storage. |
-| DATABASE_URL | — | PostgreSQL URL; required when AUTH_STORAGE=postgres. |
-| DATABASE_DIRECT_URL | — | Direct Neon URL for migrations; must target the same branch and database as the pooled runtime URL. |
-| DATABASE_POOL_MAX | 10 | Maximum PostgreSQL connections per process, from 1 to 100. |
-| PORT | 4000 | Node server port. |
-| AUTH_SESSION_TTL_SECONDS | 28800 | Session lifetime, from 300 to 86,400 seconds. |
-| AUTH_COOKIE_NAME | automatic | HTTPS defaults to __Host-pcss-auth-session; local HTTP defaults to pcss-auth-session. |
-| AUTH_ALLOWED_EMAIL_DOMAINS | unrestricted | Comma-separated domains requiring a verified email address. |
-| AUTH_LAB_ACCESS_KEY | disabled in production | A 32+ character operator key that enables the Club Login Lab in production. |
-| AUTH_LAB_CLIENT_SECRET | local fixture in development memory mode | Stable secret for the dedicated `auth-lab` client. When set on Vercel, the build creates or verifies that client for production simulation. |
-| AUTH_CLIENT_ADMIN_KEY | disabled | Separate 32+ character key for guarded client creation, secret rotation, and club request review. Must differ from `AUTH_LAB_ACCESS_KEY`. |
-
-### Durable and scheduled-operation settings
-
-| Variable | Description |
-|---|---|
-| AUTH_SIGNING_PRIVATE_KEY | Stable PKCS#8 PEM RSA private key of at least 2048 bits. Required for PostgreSQL and production. |
-| AUTH_SIGNING_PREVIOUS_PRIVATE_KEYS | Optional JSON array of previous PKCS#8 PEM keys during key rotation. |
-| CRON_SECRET | At least 32 characters; authenticates scheduled cleanup calls. |
-| AUTH_ADMIN_ACTOR | Operator identity recorded by client administration commands; defaults to deployment-cli. |
-
-## PostgreSQL mode
-
-Use PostgreSQL when state must survive restarts or be shared across multiple broker instances.
-
-Example settings:
-
-    NODE_ENV=development
-    AUTH_ORIGIN=http://localhost:4000
-    AUTH_STORAGE=postgres
-    DATABASE_URL=postgres://user:password@localhost:5432/pcssclubs_auth
-    DATABASE_POOL_MAX=10
-    UPSTREAM_OIDC_ISSUER=https://identity.example.edu
-    UPSTREAM_OIDC_CLIENT_ID=your-local-broker-client-id
-    UPSTREAM_OIDC_CLIENT_SECRET=your-local-broker-client-secret
-    AUTH_SESSION_SECRET=replace-with-a-generated-secret
-    AUTH_SIGNING_PRIVATE_KEY=replace-with-a-pkcs8-rsa-private-key
-
-Apply migrations before starting:
-
-    npm run db:migrate
-    npm run dev
-
-Migrations are ordered, transactional, protected by a PostgreSQL advisory lock, and safe to rerun. PostgreSQL mode does not fall back to memory if the database is unavailable.
-
-Provision a downstream client:
-
-    npm run client:provision -- --client-id robotics --display-name "Robotics" --redirect-uri http://localhost:3000/api/auth/callback --logout-uri http://localhost:3000/
-
-The generated client secret is printed once and cannot be recovered. Rotate, disable, or re-enable clients with:
-
-    npm run client:rotate -- --client-id robotics --overlap-seconds 3600
-    npm run client:disable -- --client-id robotics
-    npm run client:enable -- --client-id robotics
-
-Repeat --redirect-uri or --logout-uri to register multiple URIs. Registered URIs must use HTTPS, except localhost and 127.0.0.1 during development.
-
-## Testing and diagnostics
-
-    npm run typecheck
-    npm test
-
-The suite uses isolated in-memory stores and mocked OIDC providers. It does not require a real identity provider for normal automated testing.
-
-To run the PostgreSQL storage contract against a disposable database:
-
-    TEST_DATABASE_URL=postgres://user:password@localhost:5432/pcssclubs_test npm test
-
-The contract test creates a unique temporary schema, applies migrations, and drops the schema afterward. Never point TEST_DATABASE_URL at production.
-
-Run the local authorization/token benchmark:
-
-    npm run benchmark
-
-It uses memory storage and an in-process upstream stub; it does not measure PostgreSQL, network latency, or production capacity. Tune it with AUTH_BENCHMARK_ITERATIONS and AUTH_BENCHMARK_CONCURRENCY.
-
-## HTTP endpoints
-
-| Endpoint | Purpose |
-|---|---|
-| GET /health | Basic service health. |
-| GET /health/live | Liveness probe; does not require PostgreSQL. |
-| GET /health/ready | Readiness probe; verifies the configured store. |
-| GET /lab | Club Login Lab. Production returns 404 unless enabled with an access key. |
-| GET /.well-known/openid-configuration | Broker OIDC discovery metadata. |
-| GET /.well-known/jwks.json | Public signing keys. |
-| GET /authorize | Starts downstream authorization. |
-| GET /callback | Receives the upstream OIDC callback. |
-| POST /oauth/token | Exchanges a one-time authorization code for tokens. |
-| GET /userinfo | Returns scope-filtered user information. |
-| GET or POST /logout | Ends a broker session and validates the logout URI. |
-| GET /internal/cleanup | Deletes expired records with the cron secret. |
-
-## Commands
-
-    npm ci                 Install lockfile-pinned dependencies
-    npm run dev            Start the development server with file watching
-    npm run build          Compile TypeScript to dist/
-    npm start              Run the compiled Node server
-    npm run typecheck      Typecheck source and tests
-    npm test               Run tests
-    npm run benchmark      Run local authorization/token diagnostics
-    npm run db:migrate     Apply PostgreSQL migrations
-
-## Deployment
-
-For a Node host or container:
-
-    npm ci
-    npm run build
-    npm start
-
-The server binds to 0.0.0.0, handles SIGINT and SIGTERM, performs bounded cleanup periodically, and exposes /health/live and /health/ready for platform probes.
-
-The Docker image runs as the unprivileged node user and installs dependencies from public npm:
-
-    docker build -t pcssclubs-auth .
-
-The optional Vercel adapter is exported from src/index.ts. Production Vercel deployments must use PostgreSQL, a stable signing key, encrypted environment variables, and a scheduled authenticated call to /internal/cleanup. Use separate databases and provider credentials for Preview and Production.
+For Vercel, follow [Vercel setup](docs/VERCEL_SETUP.md) in order: configure the production Google callback, PostgreSQL/Neon, stable signing and session secrets, migrations, broker domain, and **separate clients** for the portal and each club. Preview and Production need separate credentials and databases. Node and container deployments can use `npm ci`, `npm run build`, and `npm start`; the [technical docs](docs/README.md) cover host adapters and cleanup. Production uses PostgreSQL; in-memory mode is local only.
 
 ### Verify the production deployment
 
-Work through these checks in order. Each step proves more than the preceding one; stop at the first failure and use the troubleshooting table below. Run the commands from a network that can reach `auth.pcssclubs.org`. In Windows PowerShell, use `curl.exe` (not the `curl` alias) and paste the plain URL, without Markdown link syntax:
+Run these from a network that can reach the intended broker domain (use `curl.exe` in PowerShell):
 
-```powershell
-curl.exe -i "https://auth.pcssclubs.org/health/live"
-curl.exe -i "https://auth.pcssclubs.org/health/ready"
-curl.exe -i "https://auth.pcssclubs.org/.well-known/openid-configuration"
-curl.exe -i "https://auth.pcssclubs.org/.well-known/jwks.json"
+```sh
+curl -i https://auth.pcssclubs.org/health/live
+curl -i https://auth.pcssclubs.org/health/ready
+curl -i https://auth.pcssclubs.org/.well-known/openid-configuration
+curl -i https://auth.pcssclubs.org/.well-known/jwks.json
 ```
 
-| Check | Passing result | What it proves |
-|---|---|---|
-| `/health/live` | HTTP 200; `"ok":true` | The deployed function responds. |
-| `/health/ready` | HTTP 200; `"ok":true` | The function can reach its configured store. A failed store check returns HTTP 503 and `"ok":false`. |
-| OIDC discovery | HTTP 200; `issuer` is exactly `https://auth.pcssclubs.org`; `jwks_uri` points to this broker | The public OIDC metadata matches the intended production origin. |
-| JWKS | HTTP 200; `keys` contains the expected public signing key | Clients can obtain the broker's public key. |
-| Club Login Lab simulation, if enabled | Google returns to the broker and the lab reports a valid signed identity | The Google → broker → dedicated lab client path works. See [lab setup](docs/CLUB_LOGIN_LAB.md). |
-| Actual portal or club login | User returns to that application's callback and has the expected local session and permissions | That application's full integration works. |
+1. **Process:** `/health/live` returns HTTP 200.
+2. **Store:** `/health/ready` returns HTTP 200 with `"ok":true`.
+3. **Issuer and keys:** Discovery reports `https://auth.pcssclubs.org` as the exact issuer; JWKS publishes the broker's public signing key.
+4. **Identity flow:** If the Lab is enabled, its simulation completes a Google → broker → Lab sign-in.
+5. **Each website:** Start from its sign-in control, complete the callback, and confirm a local session. Test an ordinary school member, an approved editor, a denied account, and logout. Only this last check proves that website is integrated.
 
-For the final check, start at each *integrated* application, authenticate with Google through the broker, return to its callback, and confirm that it creates a session for the expected user. Verify that a user without editor permission cannot edit. Check Vercel function logs during the flow for callback, token-exchange, database, or configuration errors. An application still configured for direct Google login does not exercise this broker.
+If the custom domain is unreachable, test the deployment URL to isolate hosting from DNS, then return to the custom domain and exact issuer before considering production login verified. For failures, use the [Vercel setup troubleshooting guide](docs/VERCEL_SETUP.md) and [operations runbook](docs/OPERATIONS.md). Do not share tokens, cookies, secrets, or database URLs in logs or support requests.
 
-If the custom domain is unreachable, check its DNS and Vercel domain assignment, then run the same endpoint checks against the deployment's `*.vercel.app` URL. A response there tests the deployment, but the custom domain and exact OIDC issuer still need their own checks before production login is considered verified. See [Vercel setup](docs/VERCEL_SETUP.md) for the full production checklist.
+## Reference
 
-| Symptom | First place to check |
-|---|---|
-| `curl` in PowerShell asks for `Uri` or reports `Cannot find drive 'https'` | Run `curl.exe` with a quoted **plain URL** as shown above; do not paste `[text](url)` Markdown. |
-| HTTP 403 with a corporate proxy or Zscaler page | The proxy blocked the request. Retry from an allowed network or inspect the Vercel deployment URL and logs. Do not treat the proxy page as a broker response. |
-| `/health/live` fails or Vercel reports an invalid default export | Inspect deployment and function logs; confirm Vercel built this repo with `src/index.ts` as its Hono entrypoint. |
-| `/health/live` passes but `/health/ready` returns 503 | Check the Production `AUTH_STORAGE`, `DATABASE_URL`, Neon branch, and database access; inspect the readiness error in Vercel logs. |
-| Vercel build fails during migration or Neon verification | Check that `DATABASE_DIRECT_URL` is the direct URL and `DATABASE_URL` is the pooled URL for the same branch/database, then inspect the exact build error. |
-| Google reports `redirect_uri_mismatch` | Add exactly `https://auth.pcssclubs.org/callback` to the **Production Google Web application client's** Authorized redirect URIs. |
-| Lab unlock returns `{"error":"invalid_origin"}` | Confirm the browser is at `https://auth.pcssclubs.org/lab` and the response uses `Referrer-Policy: same-origin`. Older deployments with `no-referrer` can send `Origin: null` on the unlock form; deploy the current version. |
-| Lab succeeds but a club login fails | Check that club's broker registration, exact callback URL, client secret, PKCE/token exchange, and local session handling. |
+| Need | Where to look |
+| --- | --- |
+| Local environment template and configuration details | [`.env.example`](.env.example) and [configuration docs](docs/README.md) |
+| Protocol routes and discovery | [`src/broker-app.ts`](src/broker-app.ts) |
+| Club registration, approval, and secret claim | [Club-owner credentials](docs/CLUB_OWNER_CREDENTIALS.md) |
+| Health, cleanup, rate limits, key rotation, and incidents | [Operations runbook](docs/OPERATIONS.md) |
+| Hosting and extension contracts | [Technical documentation](docs/README.md) |
+| Architecture diagrams and leadership overview | [Architecture](docs/architecture/README.md) |
 
-Never paste client secrets, database URLs, tokens, or session cookies into an issue or chat. Share HTTP status codes, non-secret response bodies, and redacted log errors when asking for help.
+Useful commands:
 
-## Security and operations
+```sh
+npm run typecheck       # Check source and tests
+npm test                # Run the automated suite
+npm run build           # Compile TypeScript
+npm run benchmark       # Local memory/stub diagnostic, not production capacity
+```
 
-- Never commit .env.local, database credentials, client secrets, signing keys, or OIDC secrets.
-- Use a secret manager for production secrets.
-- Keep AUTH_SIGNING_PRIVATE_KEY stable across restarts.
-- During signing-key rotation, retain previous keys until their tokens have expired and relying parties have refreshed JWKS data.
-- Register exact redirect and logout URIs; do not use wildcards.
-- Do not trust arbitrary X-Forwarded-For headers. Configure trusted proxy behavior and ingress-level rate limiting explicitly.
-- Use /health/live for liveness and /health/ready for readiness.
-- Treat the in-memory store and local-client-secret fixture as local-development-only.
-- Take a provider-managed backup before applying production migrations.
-
-See [docs/OPERATIONS.md](docs/OPERATIONS.md) for cleanup behavior, rate limits, migration procedures, recovery, monitoring, and incident response.
-
-## Project structure
-
-    src/
-    ├── broker-app.ts              Hono routes and protocol behavior
-    ├── config.ts                  Environment validation
-    ├── node-server.ts             Standard Node.js entrypoint
-    ├── service.ts                 Composition root and lifecycle ownership
-    ├── index.ts                   Optional Vercel adapter
-    ├── oidc/upstream.ts           Upstream OIDC discovery and login
-    ├── tokens/token-service.ts    Signed token and JWKS handling
-    ├── storage/                   Store contract and adapters
-    └── clients/provision.ts       PostgreSQL client administration CLI
-
-    migrations/                    PostgreSQL schema migrations
-    tests/                         Unit, integration, and contract tests
-    docs/                          Launch plan and operations runbook
-
-## Further reading
-
-- [Connect the central portal or any club website](docs/CONNECT_AN_APPLICATION.md)
-- [Local and Vercel configuration for the portal and Robotics clients](docs/VERCEL_SETUP.md)
-- [Club Login Lab setup and walkthrough](docs/CLUB_LOGIN_LAB.md)
-- [Implementation and launch documentation](docs/README.md)
-- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
-- [Operations runbook](docs/OPERATIONS.md)
-- [Performance baseline](docs/PERFORMANCE_BASELINE.md)
+The standard tests use isolated memory stores and mocked OIDC providers. For the PostgreSQL storage contract, set `TEST_DATABASE_URL` to a **disposable** database before running `npm test`; the test creates and drops a temporary schema. Never point it at production.
 
 ## Authorship and AI acknowledgment
 
-The original idea for PCSS Clubs Auth, its direction and design, and the responsibility for using AI with care belong to **[Aarti S. Ravikumar](https://ai-aarti.com)**. AI tools assisted with development, testing, documentation, and refinement. Their assistance is acknowledged openly; the vision, decisions, and accountability remain the author's.
+The original idea, direction, design, and responsibility for PCSS Clubs Auth belong to **[Aarti S. Ravikumar](https://ai-aarti.com)**. AI tools assisted with development, testing, documentation, and refinement. The project's decisions and accountability remain with its author.
