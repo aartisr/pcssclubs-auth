@@ -1,21 +1,21 @@
 # PCSS Clubs Central Authentication
 
-For a first run, begin with the [repository README](../README.md#start-here). For `pcssclubs.org` or an individual club website, follow the [website integration guide](CONNECT_AN_APPLICATION.md). This page explains the broker's design and extension contracts.
+For a first run, begin with the [repository README](../README.md#choose-your-path). For `pcssclubs.org` or an individual club website, follow the [website integration guide](CONNECT_AN_APPLICATION.md). This page explains the broker's design and extension contracts.
 
 | Task | Guide |
 | --- | --- |
 | Connect a website and verify its own session | [Website integration](CONNECT_AN_APPLICATION.md) |
 | Deploy the broker with Google, Neon, and Vercel | [Vercel setup](VERCEL_SETUP.md) |
-| Request, approve, claim, or rotate club credentials | [Club-owner credentials](CLUB_OWNER_CREDENTIALS.md) |
-| Check a registration or simulate a broker login | [Club Login Lab](CLUB_LOGIN_LAB.md) |
-| Configure a development database | [Neon local setup](NEON_LOCAL_SETUP.md) |
+| Request, approve, claim, or rotate club credentials | [Website integration](CONNECT_AN_APPLICATION.md#club-owner-review-and-recovery) |
+| Check a registration or simulate a broker login | [Club Login Lab](CONNECT_AN_APPLICATION.md#club-login-lab) |
+| Configure a development database | [Local Neon verification](VERCEL_SETUP.md#verify-neon-locally) |
 | Run or troubleshoot production | [Operations](OPERATIONS.md) |
 
 This project is a standalone authentication broker for the PCSS Clubs application family. It is intentionally independent from any individual club application and hosting provider.
 
 ## Design goals
 
-- Delegate user authentication to the existing corporate OIDC provider.
+- Delegate user authentication to the configured school OIDC provider (Google in the documented setup).
 - Give each application a registered client and exact redirect URI allowlist.
 - Keep authentication centralized while keeping editor authorization local to each club application.
 - Use short-lived, one-time authorization codes instead of sharing browser cookies across subdomains.
@@ -41,11 +41,11 @@ export AUTH_SESSION_SECRET="$(node -e "console.log(require('node:crypto').random
 npm run dev
 ```
 
-Dependencies and the committed lockfile use the public npm registry. Local developers can opt into the ignored Optum Artifactory configuration described in [npm registry setup](NPM_REGISTRIES.md). The Node, Vercel, provisioning, and migration entrypoints explicitly load optional local environment files. Existing environment variables win over `.env.local`, which wins over `.env`. Importing configuration or the service factory does not load files or mutate the process environment.
+Dependencies and the committed lockfile use the public npm registry. Local developers can opt into the ignored mirror configuration described [below](#npm-registry-for-local-development). The Node, Vercel, provisioning, and migration entrypoints explicitly load optional local environment files. Existing environment variables win over `.env.local`, which wins over `.env`. Importing configuration or the service factory does not load files or mutate the process environment.
 
 For durable local development, set `AUTH_STORAGE=postgres`, `DATABASE_URL`, and `AUTH_SIGNING_PRIVATE_KEY` in `.env.local`, then apply the schema before starting the service. Configure the signing key as a PKCS#8 PEM RSA private key of at least 2048 bits; production deployments must use a stable key from a secret manager. Memory mode generates an ephemeral key for local flow development.
 
-For Neon specifically, use a pooled runtime URL, a direct migration URL, and a separate direct test-branch URL as described in [local Neon setup](NEON_LOCAL_SETUP.md).
+For Neon specifically, use a pooled runtime URL, a direct migration URL, and a separate direct test-branch URL as described in [local Neon verification](VERCEL_SETUP.md#verify-neon-locally).
 
 ```bash
 npm run db:migrate
@@ -54,12 +54,12 @@ npm run dev
 
 The migration command is safe to rerun. PostgreSQL mode verifies the database connection at startup and does not fall back to memory storage. Set `DATABASE_POOL_MAX` to tune the per-process pool (default: 10, maximum: 100). Keep `AUTH_STORAGE=memory` for local flow development only; it is rejected when `NODE_ENV=production`.
 
-The default memory adapter includes a local-only Robotics registration using the non-production secret `local-client-secret`. PostgreSQL registrations must be provisioned separately; never reuse that local fixture in a deployed environment.
+The default memory adapter includes local-only Robotics registrations for ports 3000 (`robotics` / `local-client-secret`) and 3010 (`robotics-3010` / `local-robotics-3010-secret`), plus the dedicated `auth-lab` client. PostgreSQL registrations must be provisioned separately; never reuse these fixtures in a deployed environment.
 
 Provision PostgreSQL clients using exact callback/logout URLs. The generated secret is printed once and is not recoverable:
 
 ```bash
-npm run client:provision -- --client-id robotics --display-name "Robotics" \
+npm run client:provision -- --client-id robotics-prod --display-name "Robotics" \
   --redirect-uri https://pcssii.robotics.pcssclubs.org/api/auth/callback \
   --logout-uri https://pcssii.robotics.pcssclubs.org/
 ```
@@ -67,14 +67,14 @@ npm run client:provision -- --client-id robotics --display-name "Robotics" \
 Rotate one client at a time; the previous secret remains valid for one hour by default (set `--overlap-seconds 0` for immediate rotation):
 
 ```bash
-npm run client:rotate -- --client-id robotics --overlap-seconds 3600
+npm run client:rotate -- --client-id robotics-prod --overlap-seconds 3600
 ```
 
 Disable or re-enable a registered client without deleting its registration:
 
 ```bash
-npm run client:disable -- --client-id robotics
-npm run client:enable -- --client-id robotics
+npm run client:disable -- --client-id robotics-prod
+npm run client:enable -- --client-id robotics-prod
 ```
 
 The broker exposes OIDC discovery, a public JWKS, signed RS256 ID/access tokens, and a scope-filtered userinfo endpoint. Upstream ID-token signatures, issuer, audience, nonce, and callback state are validated against the discovered provider metadata and JWKS. HTTPS origins default to a host-only `__Host-` session cookie. Set `AUTH_SIGNING_PRIVATE_KEY` to a stable key for any durable deployment; previous keys can be kept temporarily in `AUTH_SIGNING_PREVIOUS_PRIVATE_KEYS` as a JSON array during rotation. The generated development key is intentionally ephemeral and is never published as production configuration.
@@ -107,6 +107,12 @@ TEST_DATABASE_URL="$AUTH_TEST_DATABASE_URL" npm test
 Populate `AUTH_TEST_DATABASE_URL` through your local secret manager or approved environment injection; do not put database credentials directly in shell history.
 
 Run a local end-to-end authorization/token benchmark with `npm run benchmark`. It uses memory storage and an in-process upstream-provider stub, so it is useful for repeatable code-path diagnostics but does not measure PostgreSQL, network latency, or production capacity. Tune `AUTH_BENCHMARK_ITERATIONS` (1–5000) and `AUTH_BENCHMARK_CONCURRENCY` (1–64) only when comparing like-for-like runs.
+
+### npm registry for local development
+
+The committed lockfile resolves packages from the public npm registry, and no project `.npmrc` is tracked. If your workstation needs the Optum mirror, copy `.npmrc.local.example` to the ignored `.npmrc`, configure credentials through your approved local npm setup, then run `npm config get registry` and `npm ci`. The template has no token. Vercel and the container build use public npm; do not add an Artifactory token, `NPM_RC`, or a private registry override to those builds.
+
+After dependency changes, run `npm run check:dependency-sources` and inspect `package-lock.json` for private registry URLs before committing. Remove the ignored `.npmrc` to return to public npm locally. This setting affects dependency installation only; production storage still requires PostgreSQL.
 
 ## Hosting and runtime adapters
 

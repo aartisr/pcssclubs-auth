@@ -2,7 +2,7 @@
 
 These diagrams describe the intended integration of `pcssclubs.org`, `auth.pcssclubs.org`, and approved club websites. They reflect this repository's implementation and integration guide; they do **not** assert that every production client has been connected and verified.
 
-The [nine-slide management demo](pcssclubs-auth-management-demo.pdf) explains the flow, controls, club onboarding, rollout checks, and authorship for a school leadership audience.
+The diagrams below show the broker and website trust boundaries. They are design illustrations; confirm each deployed client and domain separately.
 
 ## System architecture
 

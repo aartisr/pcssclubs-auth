@@ -15,8 +15,8 @@ Each website keeps its own session, content, and editor permissions. Sign-in pro
 | Understand the design | [How sign-in works](#how-sign-in-works) |
 | Run the broker locally | [Local quick start](#local-quick-start) |
 | Connect the portal or a club website | [Connect a website](docs/CONNECT_AN_APPLICATION.md) |
-| Request or approve club credentials | [Club-owner credentials](docs/CLUB_OWNER_CREDENTIALS.md) |
-| Check a client and simulate a login | [Club Login Lab](docs/CLUB_LOGIN_LAB.md) |
+| Request or approve club credentials | [Club-owner workflow](docs/CONNECT_AN_APPLICATION.md#club-owner-review-and-recovery) |
+| Check a client and simulate a login | [Club Login Lab](docs/CONNECT_AN_APPLICATION.md#club-login-lab) |
 | Deploy with Google, Neon, and Vercel | [Vercel setup](docs/VERCEL_SETUP.md) |
 | Operate or troubleshoot a deployment | [Operations runbook](docs/OPERATIONS.md) |
 
@@ -94,7 +94,7 @@ curl http://localhost:4000/.well-known/openid-configuration
 
 PowerShell users should run `curl.exe` instead of `curl`. Readiness should return HTTP 200 with `"ok":true`. Discovery should report `http://localhost:4000` as the issuer. These checks prove that the broker and store respond; **they do not test Google sign-in**.
 
-Open `http://localhost:4000/lab` and run **Start simulated club login** to test the provider → broker → Lab path. Then start sign-in **from the actual portal or club site** to verify that site's client registration, callback, local session, and permissions. [The Lab guide](docs/CLUB_LOGIN_LAB.md) walks through both levels of checking.
+Open `http://localhost:4000/lab` and choose **Sign in with school Google** to test the provider → broker → Lab path. Then start sign-in **from the actual portal or club site** to verify that site's client registration, callback, local session, and permissions. [The Lab guide](docs/CONNECT_AN_APPLICATION.md#club-login-lab) explains both checks.
 
 If you change the port, change `PORT`, `AUTH_ORIGIN`, and the Google callback together. For example, port 4100 requires `AUTH_ORIGIN=http://localhost:4100` and `http://localhost:4100/callback` in Google.
 
@@ -121,11 +121,11 @@ Follow the [website integration guide](docs/CONNECT_AN_APPLICATION.md) for the p
 
 The broker holds the upstream Google client credentials. Club websites use broker-issued credentials; they never need the Google client secret. A directory listing or a link to a club site does not connect that site's login automatically.
 
-For a new approved club website, a verified school account can [request credentials](docs/CLUB_OWNER_CREDENTIALS.md). A different administrator reviews the club and hostname before the owner claims a one-time secret. That review is separate from approval to create or publish a club website.
+For a new approved club website, a verified school account can [request credentials](docs/CONNECT_AN_APPLICATION.md#club-owner-review-and-recovery). A different administrator reviews the club and hostname before the owner claims a one-time secret. That review is separate from approval to create or publish a club website.
 
 ## PostgreSQL and client registration
 
-Use PostgreSQL when sessions and registrations must survive restarts or work across broker instances. Set `AUTH_STORAGE=postgres`, `DATABASE_URL`, and a stable `AUTH_SIGNING_PRIVATE_KEY` (PKCS#8 PEM RSA, at least 2048 bits). For Neon, use the pooled URL at runtime and the matching direct URL for migrations. [Local Neon setup](docs/NEON_LOCAL_SETUP.md) covers the details.
+Use PostgreSQL when sessions and registrations must survive restarts or work across broker instances. Set `AUTH_STORAGE=postgres`, `DATABASE_URL`, and a stable `AUTH_SIGNING_PRIVATE_KEY` (PKCS#8 PEM RSA, at least 2048 bits). For Neon, use the pooled URL at runtime and the matching direct URL for migrations. [Local Neon verification](docs/VERCEL_SETUP.md#verify-neon-locally) covers the details.
 
 ```sh
 npm run db:migrate
@@ -173,7 +173,7 @@ If the custom domain is unreachable, test the deployment URL to isolate hosting 
 | --- | --- |
 | Local environment template and configuration details | [`.env.example`](.env.example) and [configuration docs](docs/README.md) |
 | Protocol routes and discovery | [`src/broker-app.ts`](src/broker-app.ts) |
-| Club registration, approval, and secret claim | [Club-owner credentials](docs/CLUB_OWNER_CREDENTIALS.md) |
+| Club registration, approval, and secret claim | [Club-owner workflow](docs/CONNECT_AN_APPLICATION.md#club-owner-review-and-recovery) |
 | Health, cleanup, rate limits, key rotation, and incidents | [Operations runbook](docs/OPERATIONS.md) |
 | Hosting and extension contracts | [Technical documentation](docs/README.md) |
 | Architecture diagrams and leadership overview | [Architecture](docs/architecture/README.md) |

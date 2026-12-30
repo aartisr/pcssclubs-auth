@@ -7,8 +7,8 @@ digraph G {
   subgraph cluster_apps {
     label="Relying-party websites: separate application trust boundaries"; labelloc=t; fontsize=15; fontcolor="#14243A"; color="#9DB6C9"; style="rounded,dashed";
     portal [label="pcssclubs.org\nclient: portal-prod\nlocal session + portal roles/data", fillcolor="#EDF5FB"];
-    club1 [label="club A.pcssclubs.org\nunique client + exact callback\nlocal session + club A roles/data", fillcolor="#EDF5FB"];
-    club2 [label="club B.pcssclubs.org\nunique client + exact callback\nlocal session + club B roles/data", fillcolor="#EDF5FB"];
+    club1 [label="club-a.pcssclubs.org\nunique client + exact callback\nlocal session + club A roles/data", fillcolor="#EDF5FB"];
+    club2 [label="club-b.pcssclubs.org\nunique client + exact callback\nlocal session + club B roles/data", fillcolor="#EDF5FB"];
   }
   subgraph cluster_broker {
     label="auth.pcssclubs.org | shared OIDC broker"; labelloc=t; fontsize=15; fontcolor="#14243A"; color="#277D83"; style="rounded";

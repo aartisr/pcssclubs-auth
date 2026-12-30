@@ -64,7 +64,7 @@ After the composition review, the compiled Node entrypoint was started again fro
 - [tests/vercel.test.ts](./tests/vercel.test.ts): optional Vercel entrypoint behavior, failed-initialization retry, and concurrent requests.
 - [Dockerfile](./Dockerfile): multi-stage production image built with Podman. The current build installs packages from the public npm registry.
 - [scripts/benchmark-auth.ts](./scripts/benchmark-auth.ts): repeatable local authorization/callback/token-exchange diagnostic.
-- [docs/PERFORMANCE_BASELINE.md](./docs/PERFORMANCE_BASELINE.md): measured local result and limitations.
+- The historical local benchmark result was 100/100 flows at concurrency 4 using in-memory storage and an in-process provider stub; it was not a production capacity test. Run `npm run benchmark` again on the current runtime for a fresh diagnostic.
 
 ## Issues Found and Fixed
 

@@ -79,7 +79,7 @@ The migration runner applies ordered migrations in a transaction under a Postgre
 ## Incident response
 
 1. Disable the affected client registration.
-2. Revoke active sessions for the affected users if required.
+2. If affected broker sessions must be revoked, use an administrator-reviewed database procedure. The broker currently has no per-user session-revocation command; normal logout revokes only the presented session.
 3. Rotate the affected client secret.
 4. Review audit events.
 5. Re-enable only after callback and redirect URI configuration is verified.

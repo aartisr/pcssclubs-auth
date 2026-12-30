@@ -17,8 +17,8 @@ The broker can pass its health checks while Google sign-in or a club application
 | Relationship | Local callback | Production callback |
 | --- | --- | --- |
 | Google Workspace → broker | `http://localhost:4000/callback` | `https://auth.pcssclubs.org/callback` |
-| Broker → portal | `http://localhost:3001/api/auth/callback` if portal runs on 3001 | `https://pcssclubs.org/api/auth/callback` |
-| Broker → Robotics | `http://localhost:3000/api/auth/callback` | `https://pcssii.robotics.pcssclubs.org/api/auth/callback` |
+| Broker → portal | `http://localhost:3000/api/auth/callback` at the portal's default port | `https://pcssclubs.org/api/auth/callback` |
+| Broker → Robotics | `http://localhost:3010/api/auth/callback` at Robotics' default port | `https://pcssii.robotics.pcssclubs.org/api/auth/callback` |
 
 Google is the broker's **upstream** provider. The portal and Robotics are **downstream** broker clients. Register the first row in the Google Cloud web client's Authorized redirect URIs. Register the second and third rows as broker client redirect URIs. URLs must match exactly, including scheme, host, port, and path. Use different Google web clients and broker secrets for development, Preview, and Production when possible.
 
@@ -26,10 +26,10 @@ The central portal's source supports broker mode, but its Production client regi
 
 ## A. Local broker setup
 
-1. Use Node.js 22+, then install dependencies. The committed lockfile is public; local developers may optionally use the ignored Optum mirror described in [npm registry setup](NPM_REGISTRIES.md):
+1. Use Node.js 22+, then install dependencies. The committed lockfile is public; local developers may optionally use the ignored Optum mirror described in the [technical guide](README.md#npm-registry-for-local-development):
 
    ```sh
-   cd /Users/rraviku2/kailasa/pcssclubs-auth
+   cd /path/to/pcssclubs-auth
    node --version
    npm ci
    ```
@@ -48,7 +48,7 @@ The central portal's source supports broker mode, but its Production client regi
    AUTH_ALLOWED_EMAIL_DOMAINS=pioneercss.org
    ```
 
-   Generate the session secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Existing shell variables take precedence over `.env.local`. Avoid carrying production variables into a local shell accidentally. Keep the values private. A successful health check does not establish that the Google credentials or registered callback work; use the [Club Login Lab](CLUB_LOGIN_LAB.md) for a browser sign-in check.
+   Generate the session secret with `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"`. Existing shell variables take precedence over `.env.local`. Avoid carrying production variables into a local shell accidentally. Keep the values private. A successful health check does not establish that the Google credentials or registered callback work; use the [Club Login Lab](CONNECT_AN_APPLICATION.md#club-login-lab) for a browser sign-in check.
 
 3. In Google Cloud, open the web client represented by `UPSTREAM_OIDC_CLIENT_ID`. Confirm that its Authorized redirect URIs include `http://localhost:4000/callback`. If the existing web client only has the portal's `/api/auth/callback`, add the broker callback or create a separate development web client. Copy its ID and secret into the broker's `.env.local` through your normal secret management path. Do not put either value in a `VITE_` variable or Git.
 
@@ -63,7 +63,7 @@ The central portal's source supports broker mode, but its Production client regi
 
    Discovery should name `http://localhost:4000` as issuer and advertise `/authorize`, `/oauth/token`, `/userinfo`, and JWKS. Health checks verify the process and configured store; they do not prove that Google sign-in or either app's broker integration works.
 
-5. The memory store includes **development-only** clients `robotics` on port 3000, `robotics-3010` on port 3010, and `auth-lab` on the broker origin. The Robotics app currently defaults to port 3010 and uses the second client. There is no portal fixture. These records reset on restart and must never be used in Preview or Production. The lab can exercise a broker-mediated Google sign-in when its upstream Google configuration is valid; a full browser login in either actual downstream app still requires that app to use the broker. Until the two apps are adapted, use the lab and automated flow tests to check the broker protocol and keep the apps' existing direct OIDC setup for their current sign-in.
+5. The memory store includes **development-only** clients `robotics` on port 3000, `robotics-3010` on port 3010, and `auth-lab` on the broker origin. The Robotics app currently defaults to port 3010 and uses the second client. There is no dedicated portal fixture; a portal-only local smoke test at port 3000 can use the `robotics` fixture because its callback matches. These records reset on restart and must never be used in Preview or Production. The portal and Robotics source both support broker mode, but each deployed site still needs its own registered client, server-side settings, and full browser test. The Lab checks the broker path, not either site's session.
 
 6. Run the repository checks:
 
@@ -75,6 +75,24 @@ The central portal's source supports broker mode, but its Production client regi
 
    If `npm test` cannot create the `tsx` IPC socket in a restricted shell, try `node --import tsx --test tests/*.test.ts` instead. These automated tests exercise isolated, mocked identity flows; the browser login in step 5 is still required to validate the actual Google client.
 
+### Verify Neon locally
+
+Use a development Neon branch for the broker and a **separate disposable test branch** for the PostgreSQL storage contract. In Neon's Connect dialog, copy a **pooled** URL for `DATABASE_URL` (hostname contains `-pooler`) and a **direct** URL for `DATABASE_DIRECT_URL` from the same development branch, database, and role. Copy a direct test-branch URL for `TEST_DATABASE_URL`. [Neon's connection guide](https://neon.com/docs/connect/connection-pooling) explains the two connection types. Do not use Production URLs for local tests.
+
+Create an ignored `.env.local` from `.env.example` if needed. Keep existing credentials, restrict the file to your account, and set `AUTH_STORAGE=postgres`, the three URLs, `DATABASE_POOL_MAX=1`, a generated local `AUTH_SESSION_SECRET`, and a stable local `AUTH_SIGNING_PRIVATE_KEY` (PKCS#8 PEM RSA, 2048+ bits). Keep `AUTH_ORIGIN=http://localhost:4000` and your development Google settings. Do not paste URL placeholders literally or commit secrets.
+
+From the repository root, run these in order:
+
+```sh
+npm ci
+npm run neon:check-connection
+npm run db:migrate
+npm run neon:verify
+node --env-file=.env.local --import tsx --test tests/storage-contract.test.ts
+```
+
+The connection check makes no schema changes. Migrations use the direct URL, and the verifier checks the matching pooled/direct connections, six migrations, ten tables, and readiness. The storage contract creates and drops a temporary schema on the **test** branch; it should report no skipped PostgreSQL test. Then start `npm run dev` and check `/health/ready`. If connection or TLS negotiation times out, check the role/password, branch, and outbound PostgreSQL access on port 5432 before running migrations. If the contract cannot create its schema, grant `CREATE` on the disposable test database rather than Production.
+
 ## B. Prepare production dependencies
 
 ### Google Workspace web client
@@ -83,9 +101,9 @@ Confirm the exact web client that Production will use and register **`https://au
 
 ### PostgreSQL
 
-`AUTH_STORAGE=memory` is deliberately rejected when `NODE_ENV=production`. On Vercel, broker flows, one-time authorization codes, sessions, client registrations, and rate limits must survive requests landing on different function instances. Function-local memory cannot provide that guarantee. Do not set `NODE_ENV=development` on a Production deployment to bypass the guard. Use PostgreSQL for a working production broker; a Preview deployment can use memory only for non-authentication smoke checks, with no expectation that a sign-in flow will complete reliably.
+`AUTH_STORAGE=memory` is deliberately rejected when `NODE_ENV=production`. On Vercel, broker flows, one-time authorization codes, sessions, client registrations, and rate limits must survive requests landing on different function instances. Function-local memory cannot provide that guarantee. Do not set `NODE_ENV=development` on a deployed environment to bypass the guard. Use a separate PostgreSQL database for Preview and Production deployments that will exercise sign-in.
 
-Provision a dedicated PostgreSQL database for the broker, with backups and a tested restore path. Vercel no longer provisions new first-party Vercel Postgres databases; its Marketplace offers providers such as Neon, Supabase, and Aurora. Choose a provider and create **separate Production and Preview databases**. The application uses `pg`. For Neon, use the pooled URL as runtime `DATABASE_URL` and the direct URL of the same branch/database as `DATABASE_DIRECT_URL` for migrations. Set `DATABASE_POOL_MAX=1` initially per function instance and increase only after measuring provider connection limits and latency. Set the chosen Production URL as `DATABASE_URL` in Vercel's **Production** environment, and a distinct Preview URL in Preview. Do not point local tests or Preview at Production. See [local Neon verification](NEON_LOCAL_SETUP.md) before configuring Vercel.
+Provision a dedicated PostgreSQL database for the broker, with backups and a tested restore path. Vercel no longer provisions new first-party Vercel Postgres databases; its Marketplace offers providers such as Neon, Supabase, and Aurora. Choose a provider and create **separate Production and Preview databases**. The application uses `pg`. For Neon, use the pooled URL as runtime `DATABASE_URL` and the direct URL of the same branch/database as `DATABASE_DIRECT_URL` for migrations. Set `DATABASE_POOL_MAX=1` initially per function instance and increase only after measuring provider connection limits and latency. Set the chosen Production URL as `DATABASE_URL` in Vercel's **Production** environment, and a distinct Preview URL in Preview. Do not point local tests or Preview at Production. [Verify Neon locally](#verify-neon-locally) before configuring Vercel.
 
 The checked-in `vercel.json` Build Command checks dependency sources, runs `npm run db:migrate`, verifies Neon connections and schema, then creates or verifies the dedicated `auth-lab` client when `AUTH_LAB_CLIENT_SECRET` is set. It compiles the migration runner and applies all six schema migrations **during every Vercel build, before deployment**. The migrations use a PostgreSQL transaction and advisory lock and skip versions already recorded in `schema_migrations`. The post-migration verifier checks direct and pooled TLS connections, the database identity, all required migration versions, and readiness. A missing URL, unreachable database, failed migration, or missing schema fails the build. A conflicting existing Lab client or secret also fails the build for operator review. Configure the correct database variables **before the first deployment**. For Production, first take a provider-managed consistent backup and verify the restore procedure. Migration history is append-only; do not edit an applied migration file. The migration command reads `DATABASE_DIRECT_URL` when available and validates it against `DATABASE_URL`; it refuses a pooled Neon URL for migrations. This Vercel Build Command targets Neon specifically; for another PostgreSQL provider, replace the Neon verifier. If pulling Vercel variables, use a temporary ignored file and inspect which environment was pulled before running migrations; do not overwrite this checkout's development `.env.local` with Production secrets by accident.
 
@@ -123,9 +141,9 @@ Generate a stable PKCS#8 RSA private key of at least 2048 bits and store it in V
 
    Omit `AUTH_COOKIE_NAME` unless there is a specific reason to override the secure default. If set on HTTPS, it must start with `__Host-`. `AUTH_SIGNING_PREVIOUS_PRIVATE_KEYS` is only for a controlled signing-key rotation and should normally be absent. Set `AUTH_ADMIN_ACTOR` for migration/client administration jobs where an audit identity is needed; it is not required by the request runtime.
 
-   The optional [Club Login Lab](CLUB_LOGIN_LAB.md) stays hidden until `AUTH_LAB_ACCESS_KEY` is configured. For full simulation, set `AUTH_LAB_CLIENT_SECRET` and redeploy; the build creates or verifies its dedicated `auth-lab` client. Do not reuse a portal or Robotics client secret. Its client administration forms additionally require `AUTH_CLIENT_ADMIN_KEY` and a redeploy.
+   The optional [Club Login Lab](#club-login-lab-setup) stays hidden until `AUTH_LAB_ACCESS_KEY` is configured. For full simulation, set `AUTH_LAB_CLIENT_SECRET` and redeploy; the build creates or verifies its dedicated `auth-lab` client. Do not reuse a portal or Robotics client secret. Its client administration forms additionally require `AUTH_CLIENT_ADMIN_KEY` and a redeploy.
 
-   The [club-owner credential workflow](CLUB_OWNER_CREDENTIALS.md) adds a request table in migration `006_client_requests`. Reviewers use both a verified school session and `AUTH_CLIENT_ADMIN_KEY`. The owner page needs `AUTH_ALLOWED_EMAIL_DOMAINS=pioneercss.org` and a working portal sign-in through this broker.
+   The [club-owner credential workflow](CONNECT_AN_APPLICATION.md#club-owner-review-and-recovery) adds a request table in migration `006_client_requests`. Reviewers use both a verified school session and `AUTH_CLIENT_ADMIN_KEY`. The owner page needs `AUTH_ALLOWED_EMAIL_DOMAINS=pioneercss.org` and a working portal sign-in through this broker.
 
 4. Configure Preview separately: a Preview broker origin that exactly matches a stable Preview host, its own Google web client/callback, Preview PostgreSQL, session secret, signing key, and cron secret. Arbitrary Vercel preview URLs cannot all share one exact OIDC callback. Leave interactive Preview login disabled until a stable Preview domain and client registration exist. Vercel's checked-in `crons` entry runs for Production; test cleanup manually in Preview if needed.
 5. Build and deploy a Preview, inspect build logs for `Applied database migration 001_initial` through `006_client_requests` (or `already applied` on a repeat build) and `Broker schema: all required migrations and ten tables are present`, then deploy Production with its separate database. When `AUTH_LAB_CLIENT_SECRET` is set, the build should also report `Lab client setup created` or `Lab client setup verified`. Confirm `/health/ready` returns 200 after each deployment. A missing/invalid setting or unavailable database fails the build or readiness rather than silently falling back to memory. Vercel Cron calls `/internal/cleanup` daily at `03:17 UTC` with `Authorization: Bearer $CRON_SECRET`; ensure the Production secret is present and check the scheduled invocation. Cron Jobs remain supported, though Vercel labels them a legacy feature for new scheduled work.
@@ -158,9 +176,15 @@ npm run client:provision -- --client-id robotics-prod --display-name "PCSS II Ro
   --logout-uri https://pcssii.robotics.pcssclubs.org/
 ```
 
-These commands require `AUTH_STORAGE=postgres` and the Production `DATABASE_URL` in the process environment. Never use the local `local-client-secret` fixture in the database or deployments. For local persistent integration, create a **separate local database**, apply migrations, and provision local portal/Robotics callbacks, using the actual ports. If the central portal runs concurrently with Robotics, use portal port 3001; the Robotics app currently defaults to port 3010, so register that exact callback for local testing.
+These commands require `AUTH_STORAGE=postgres` and the Production `DATABASE_URL` in the process environment. Never use the local `local-client-secret` fixture in the database or deployments. For local persistent integration, create a **separate local database**, apply migrations, and provision local portal/Robotics callbacks using their actual ports. Their current local defaults are portal 3000 and Robotics 3010, so they can run together with separate registered clients.
 
-The central portal's source supports `OIDC_IDENTITY_SOURCE=broker`; its Production environment still needs the broker-issued `portal-prod` secret and the portal settings in [Connect an application](CONNECT_AN_APPLICATION.md#connect-the-central-portal). Verify Robotics' broker integration separately before changing its Production issuer. Preserve each application's school-member and editor checks when switching to broker-issued identity. Test login, token validation, logout, and denied-account flows in each app before retiring its direct-Google settings.
+The central portal's source supports `OIDC_IDENTITY_SOURCE=broker`; its Production environment still needs the broker-issued `portal-prod` secret and the portal settings in [Connect an application](CONNECT_AN_APPLICATION.md#connect-the-central-portal). Robotics also supports broker mode in source; verify its client registration, deployed settings, and browser flow separately. Preserve each application's school-member and editor checks when switching to broker-issued identity. Test login, token validation, logout, and denied-account flows in each app before retiring its direct-Google settings.
+
+### Club Login Lab setup
+
+The Lab is hidden on Production and Preview hosts unless `AUTH_LAB_ACCESS_KEY` is configured with at least 32 random characters. Set a distinct, stable `AUTH_LAB_CLIENT_SECRET` (16+ characters) and redeploy. The Vercel build creates or verifies `auth-lab` with callback `${AUTH_ORIGIN}/lab/callback` and logout URL `${AUTH_ORIGIN}/lab`; an existing conflicting registration fails the build. The upstream Google callback remains `${AUTH_ORIGIN}/callback`.
+
+Open `/lab` on the broker, unlock it, and use **Sign in with school Google** to run the Lab's own OIDC simulation. Set another distinct 32+ character `AUTH_CLIENT_ADMIN_KEY` and redeploy to enable the guarded client creation and rotation forms. Those forms also require a verified school session and show only the newly issued secret. The Lab's registration check and simulation do not create a portal or club session; test each website separately. See [Club Login Lab](CONNECT_AN_APPLICATION.md#club-login-lab) for its two checks.
 
 ## E. Production verification
 

@@ -26,8 +26,8 @@ Register `https://auth.pcssclubs.org/callback` on the **Production Google Web cl
 
 The portal is the first Production website to connect. Its broker client ID is `portal-prod`, callback is `https://pcssclubs.org/api/auth/callback`, and post logout URL is `https://pcssclubs.org/`. The club-owner request page is for club subdomains; it cannot register the portal.
 
-1. **Prepare broker administration.** In the auth broker's Vercel **Production** environment, set a unique `AUTH_LAB_ACCESS_KEY` (32+ characters), a different `AUTH_CLIENT_ADMIN_KEY` (32+ characters), and a separate stable `AUTH_LAB_CLIENT_SECRET` (16+ characters). Redeploy the **broker**. The build creates or verifies its dedicated `auth-lab` client. Check `/health/ready` and the build log. See [Lab production setup](CLUB_LOGIN_LAB.md#production-setup-on-vercel).
-2. **Sign in and create the portal client.** Open `https://auth.pcssclubs.org/lab`, unlock with the Lab access key, and choose **Sign in with school Google**. After **School sign-in complete** appears, use **Create a website client** with the exact portal ID, callback, and post logout URL above. Enter the separate administrator key. Copy the issued client secret immediately; it appears only once. If `portal-prod` already exists, use the guarded rotation form instead of trying to create it again. See [Lab client administration](CLUB_LOGIN_LAB.md#create-the-portal-client-from-the-lab).
+1. **Prepare broker administration.** In the auth broker's Vercel **Production** environment, set a unique `AUTH_LAB_ACCESS_KEY` (32+ characters), a different `AUTH_CLIENT_ADMIN_KEY` (32+ characters), and a separate stable `AUTH_LAB_CLIENT_SECRET` (16+ characters). Redeploy the **broker**. The build creates or verifies its dedicated `auth-lab` client. Check `/health/ready` and the build log. See [Lab production setup](VERCEL_SETUP.md#club-login-lab-setup).
+2. **Sign in and create the portal client.** Open `https://auth.pcssclubs.org/lab`, unlock with the Lab access key, and choose **Sign in with school Google**. After **School sign-in complete** appears, use **Create a website client** with the exact portal ID, callback, and post logout URL above. Enter the separate administrator key. Copy the issued client secret immediately; it appears only once. If `portal-prod` already exists, use the guarded rotation form instead of trying to create it again. See [Club Login Lab](#club-login-lab).
 3. **Configure the portal.** Set these **server-side Production** variables in the portal's deployment project, using the secret issued in step 2:
 
    ```dotenv
@@ -59,14 +59,24 @@ node --env-file=.env.prod dist/clients/provision.js provision \
 
 ## Connect an individual club
 
-Use this path only for an approved `*.pcssclubs.org` website with a working HTTPS host and a known sign-in callback. The portal must already sign in through the broker, and the [club-owner workflow](CLUB_OWNER_CREDENTIALS.md#before-opening-requests) must be enabled. The broker requires a verified school account for requests; a different school account reviews each request.
+Use this path only for an approved `*.pcssclubs.org` website with a working HTTPS host and a known sign-in callback. The portal must already sign in through the broker, and the [club-owner workflow](#club-owner-review-and-recovery) must be enabled. The broker requires a verified school account for requests; a different school account reviews each request.
 
 1. **Request a client.** Sign in at `https://pcssclubs.org` with a verified `@pioneercss.org` account. Open **Support → Manage club sign-in credentials**, or open `https://auth.pcssclubs.org/clubs/credentials` in the same browser. Enter the club name, campus, advisor's school email, and the exact callback and post logout URLs for the approved club host. For example, `https://example.pcssclubs.org/api/auth/callback` and `https://example.pcssclubs.org/` are valid only if that website implements them. The request assigns a client ID but creates no secret.
-2. **Wait for independent review.** A school administrator verifies the club, the requester, and control of the requested hostname, then approves or denies the request. The reviewer cannot approve their own request. Return to the request page to see the decision; the service does not email it. See [review procedure](CLUB_OWNER_CREDENTIALS.md#site-administrator-review).
+2. **Wait for independent review.** A school administrator verifies the club, the requester, and control of the requested hostname, then approves or denies the request. The reviewer cannot approve their own request. Return to the request page to see the decision; the service does not email it. See [review procedure](#club-owner-review-and-recovery).
 3. **Claim the one-time secret.** Using the **same school account** that requested the client, return to the request page. When it says **Approved — ready to claim**, choose **Create my client and show secret**. Copy the client ID and secret immediately into the club site's server-side Production settings. The service stores only a hash; it cannot display the secret later. If lost, use **Rotate and show new secret** on that page. The old secret remains valid for one hour during owner rotation.
 4. **Configure and test the club site.** Set the OIDC issuer to `https://auth.pcssclubs.org`, its issued client ID and secret, its exact public origin, and a new session secret. Use the site's server-side configuration names; applications using the portal's convention map these to `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_APP_ORIGIN`, and `OIDC_SESSION_SECRET`. Redeploy the club website, then run the [end-to-end checks](#verify-each-website).
 
 Club editor rights remain in the club application. Authentication alone must not grant editing. Use distinct client credentials for local development, Preview, and Production. Never use the broker's local Robotics fixtures in a deployed website.
+
+### Club owner review and recovery
+
+Before accepting requests, deploy PostgreSQL with migration `006_client_requests`, set `AUTH_ALLOWED_EMAIL_DOMAINS=pioneercss.org`, configure a working portal client, and set separate `AUTH_LAB_ACCESS_KEY` and `AUTH_CLIENT_ADMIN_KEY` values in the broker's Production environment. Confirm the portal Support page points to `/clubs/credentials` on the broker.
+
+An approved reviewer signs in with their **own** verified school account, opens `/lab`, unlocks it, and chooses **Manage club-owner credential requests**. After entering the administrator key and selecting **Load pending requests**, they verify the club, advisor, requester, and control of the exact DNS and hosting setup through the school's approval process. A typed advisor email is not proof. The reviewer types the request ID again, checks the verification box, and approves or denies it. The requester cannot review their own request. Approval records an audit event but does not create a client or reveal a secret.
+
+The original requester returns to `/clubs/credentials` with the same school account to claim the client and one-time secret. If the secret is lost, that owner can use **Rotate and show new secret** after typing the client ID; the old secret remains valid for one hour. A separately authorized administrator can use the Lab rotation form for recovery. There is no owner-transfer tool: transfer requires an administrator-reviewed manual process, not account sharing. The page sends no decision email; owners and reviewers must check their pages. Request and audit records remain until a retention policy is implemented.
+
+This credential workflow is for a site with an approved hostname. It does not approve a new club or publish a website; the portal's separate **Request a club website** form handles that request.
 
 ## Application implementation contract
 
@@ -92,7 +102,7 @@ Start at the **website's** sign-in control, not at Google or the broker. Record 
 | Isolation | Signing in to another site does not expose this site's local data or permissions. |
 | Logout | Website session ends; broker logout returns only to a registered URL when requested. |
 
-Use the [Club Login Lab](CLUB_LOGIN_LAB.md) to diagnose broker sign-in or check an existing client registration. Its simulation uses the separate `auth-lab` client and cannot establish a website session.
+Use the [Club Login Lab](#club-login-lab) to diagnose broker sign-in or check an existing client registration. Its simulation uses the separate `auth-lab` client and cannot establish a website session.
 
 | Symptom | Check first |
 | --- | --- |
@@ -102,6 +112,14 @@ Use the [Club Login Lab](CLUB_LOGIN_LAB.md) to diagnose broker sign-in or check 
 | Token endpoint `invalid_grant` | Start a new flow; verify one-time code, callback URL, and PKCE verifier match. |
 | Lab works but website login fails | Inspect that website's callback, token validation, and local session code. |
 | Sign-in works but editor rights are wrong | Inspect the website's local role mapping; broker sign-in establishes identity only. |
-| Club request page says setup is in progress | Complete [club-owner workflow setup](CLUB_OWNER_CREDENTIALS.md#before-opening-requests). |
+| Club request page says setup is in progress | Complete [club-owner workflow setup](#club-owner-review-and-recovery). |
+
+## Club Login Lab
+
+The broker's `/lab` page offers two distinct checks. **Check an existing client** compares a client ID, secret, exact callback, and optional logout URL against the broker's registration; it does not call Google or store the submitted secret. **Sign in with school Google** makes the Lab act as its own `auth-lab` client: it completes a Google → broker → Lab code exchange and verifies the signed ID token. The simulation does not use credentials entered in the registration check, and neither check creates a session in the portal or a club application.
+
+Locally, start the broker and open `http://localhost:4000/lab`. The memory store includes `auth-lab`, `robotics` on port 3000, and `robotics-3010` on port 3010. To check the current Robotics local registration, enter `robotics-3010`, `local-robotics-3010-secret`, and `http://localhost:3010/api/auth/callback`. These fixture secrets are local only. The Lab requires a valid upstream Google client and its exact broker callback for a browser sign-in.
+
+In Production, the Lab is hidden unless `AUTH_LAB_ACCESS_KEY` is configured. Set a distinct `AUTH_LAB_CLIENT_SECRET` and redeploy to create or verify its `auth-lab` registration. Client creation and rotation additionally require `AUTH_CLIENT_ADMIN_KEY`, a verified school session, and an exact-origin request. The Lab displays only newly issued secrets, never stored secrets. [Vercel setup](VERCEL_SETUP.md#club-login-lab-setup) has the configuration steps.
 
 For deployment details, return to the [repository README](../README.md) or the [Vercel runbook](VERCEL_SETUP.md). Never paste client secrets, database URLs, tokens, or session cookies into issues or chat.
