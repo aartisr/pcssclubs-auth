@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102b38">
+    <meta name="description" content="Explore the shared sign-in design for Pioneer Clubs and independent PCSS club websites. One school identity, separate club permissions.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="PCSS Clubs Auth — One school sign-in, independent club sites">
+    <meta property="og:description" content="A clear guide to the shared sign-in behind Pioneer Clubs and approved club websites.">
+    <meta property="og:url" content="https://aartisr.github.io/pcssclubs-auth/">
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+    <title>PCSS Clubs Auth · One school sign-in</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="header-inner wrap">
+        <a class="brand" href="#top" aria-label="PCSS Clubs Auth, back to top">
+          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+          <span class="brand-text"><strong>PCSS Clubs</strong><small>Auth</small></span>
+        </a>
+        <nav class="site-nav" aria-label="Main navigation">
+          <a href="#how-it-works">How it works</a>
+          <a href="#for-whom">Who it serves</a>
+          <a href="#trust">Trust model</a>
+          <a class="nav-source" href="https://github.com/aartisr/pcssclubs-auth">View source <span aria-hidden="true">↗</span></a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" id="top" aria-labelledby="hero-title">
+        <div class="hero-grid wrap">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="eyebrow-rule" aria-hidden="true"></span> A foundation for student communities</p>
+            <h1 id="hero-title">A shared door.<br><em>Independent rooms.</em></h1>
+            <p class="hero-lede">One school sign-in can connect the Pioneer Clubs portal and approved club websites. Each club still decides who may view, edit, and publish its own work.</p>
+            <div class="hero-actions">
+              <a class="button button-primary" href="https://pcssclubs.org/">Explore Pioneer Clubs <span aria-hidden="true">↗</span></a>
+              <a class="button button-text" href="#how-it-works">See how sign-in works <span aria-hidden="true">↓</span></a>
+            </div>
+            <p class="hero-note">This site explains the architecture. Production access depends on each website completing its own setup and verification.</p>
+          </div>
+          <div class="hero-art" aria-label="One school identity connecting the Pioneer Clubs portal and separate club websites" role="img">
+            <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+            <div class="art-center"><span class="art-center-icon" aria-hidden="true">✳</span><strong>School<br>sign-in</strong></div>
+            <div class="art-card art-card-portal"><span class="art-card-number">01 / PORTAL</span><strong>Pioneer Clubs</strong><small>Discover · Connect</small></div>
+            <div class="art-card art-card-club"><span class="art-card-number">02 / CLUB SITE</span><strong>PCSS II Robotics</strong><small>Build · Share</small></div>
+            <div class="art-spark art-spark-one" aria-hidden="true">✦</div><div class="art-spark art-spark-two" aria-hidden="true">✦</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="principle-bar" aria-label="Three design principles">
+        <div class="wrap principle-inner"><span>ONE VERIFIED IDENTITY</span><span aria-hidden="true" class="principle-dot">✦</span><span>SEPARATE SITE SESSIONS</span><span aria-hidden="true" class="principle-dot">✦</span><span>LOCAL EDITOR PERMISSIONS</span></div>
+      </div>
+
+      <section class="section section-flow wrap" id="how-it-works" aria-labelledby="flow-title">
+        <div class="section-heading">
+          <div><p class="eyebrow dark">The sign-in journey</p><h2 id="flow-title">Simple for people.<br><em>Careful by design.</em></h2></div>
+          <p>OpenID Connect (OIDC) lets a website trust a verified identity without handling the school provider’s credentials itself.</p>
+        </div>
+        <ol class="steps">
+          <li><span class="step-number">01</span><h3>Start at a club site</h3><p>The portal or a club asks the shared service to sign someone in, using its own registered client and exact return address.</p></li>
+          <li><span class="step-number">02</span><h3>Verify with school sign-in</h3><p>The broker uses the configured school identity provider when needed. An existing broker session may spare a second sign-in prompt.</p></li>
+          <li><span class="step-number">03</span><h3>Return with a one-time code</h3><p>The broker sends a short-lived code to that website’s registered callback. The website’s server exchanges it securely.</p></li>
+          <li><span class="step-number">04</span><h3>Apply that site’s rules</h3><p>The website verifies the signed identity, creates its own session, and checks its own member and editor permissions.</p></li>
+        </ol>
+        <div class="flow-footnote"><span class="footnote-icon" aria-hidden="true">i</span><p>The exchange uses Authorization Code + PKCE, one-time codes, signed ID tokens, and exact callback matching. <a href="https://github.com/aartisr/pcssclubs-auth/blob/main/docs/architecture/README.md">Explore the architecture diagrams <span aria-hidden="true">↗</span></a></p></div>
+      </section>
+
+      <section class="section section-audiences" id="for-whom" aria-labelledby="audiences-title">
+        <div class="wrap">
+          <div class="section-heading compact"><div><p class="eyebrow dark">Built for a growing community</p><h2 id="audiences-title">One system.<br><em>Many possibilities.</em></h2></div></div>
+          <div class="audience-grid">
+            <article class="audience-card"><span class="card-glyph" aria-hidden="true">✳</span><p class="card-label">For students</p><h3>Find your people.</h3><p>Explore clubs through one central portal, then move to a club’s own space when it has more to share.</p><a href="https://pcssclubs.org/">Visit Pioneer Clubs <span aria-hidden="true">↗</span></a></article>
+            <article class="audience-card"><span class="card-glyph" aria-hidden="true">↗</span><p class="card-label">For club leaders</p><h3>Make it your own.</h3><p>An approved club website can use shared sign-in while keeping its own content, team access, and editor list.</p><a href="https://github.com/aartisr/pcssclubs-auth/blob/main/docs/CONNECT_AN_APPLICATION.md">Connect a website <span aria-hidden="true">↗</span></a></article>
+            <article class="audience-card"><span class="card-glyph" aria-hidden="true">◈</span><p class="card-label">For school leadership</p><h3>Keep clear boundaries.</h3><p>Independent review precedes club credentials. Verified identity and editing authority remain separate decisions.</p><a href="https://github.com/aartisr/pcssclubs-auth/wiki">Read the wiki <span aria-hidden="true">↗</span></a></article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-trust wrap" id="trust" aria-labelledby="trust-title">
+        <div class="trust-copy"><p class="eyebrow dark">The trust model</p><h2 id="trust-title">Shared identity.<br><em>Clear ownership.</em></h2><p>The broker answers one question: <strong>Who is this person?</strong> The portal and every club answer another: <strong>What may they do here?</strong></p><a class="inline-link" href="https://github.com/aartisr/pcssclubs-auth/blob/main/docs/CONNECT_AN_APPLICATION.md">Read the integration guide <span aria-hidden="true">↗</span></a></div>
+        <div class="trust-list" role="list">
+          <div role="listitem"><span aria-hidden="true">01</span><div><h3>One client per website</h3><p>Each approved site has its own server-held secret and exact callback URL.</p></div></div>
+          <div role="listitem"><span aria-hidden="true">02</span><div><h3>Sessions stay local</h3><p>Signing in to one site does not copy its session or data into another.</p></div></div>
+          <div role="listitem"><span aria-hidden="true">03</span><div><h3>Editing is explicit</h3><p>A verified school account is not automatically a club editor.</p></div></div>
+        </div>
+      </section>
+
+      <section class="section section-next" aria-labelledby="next-title"><div class="wrap next-inner"><div><p class="eyebrow">Start with the community</p><h2 id="next-title">The technology serves the clubs.</h2><p>Discover what students are building, or explore the open implementation and its documented rollout checks.</p></div><div class="next-actions"><a class="button button-light" href="https://pcssclubs.org/">Go to Pioneer Clubs <span aria-hidden="true">↗</span></a><a class="button button-outline" href="https://github.com/aartisr/pcssclubs-auth">Explore the code <span aria-hidden="true">↗</span></a></div></div></section>
+    </main>
+
+    <footer class="site-footer"><div class="wrap footer-inner"><div><strong>PCSS Clubs Auth</strong><p>Built in service of the PCSS club community by <a href="https://ai-aarti.com/">Aarti S. Ravikumar</a>.</p></div><div class="footer-links"><a href="https://pcssclubs.org/">Pioneer Clubs</a><a href="https://github.com/aartisr/pcssclubs-auth/wiki">Wiki</a><a href="https://github.com/aartisr/pcssclubs-auth">Source</a></div></div></footer>
+  </body>
+</html>

@@ -19,6 +19,7 @@ Each website keeps its own session, content, and editor permissions. Sign-in pro
 | Check a client and simulate a login | [Club Login Lab](docs/CONNECT_AN_APPLICATION.md#club-login-lab) |
 | Deploy with Google, Neon, and Vercel | [Vercel setup](docs/VERCEL_SETUP.md) |
 | Operate or troubleshoot a deployment | [Operations runbook](docs/OPERATIONS.md) |
+| Publish the public overview and wiki | [GitHub publishing guide](docs/PUBLISH_GITHUB.md) |
 
 ## How sign-in works
 
