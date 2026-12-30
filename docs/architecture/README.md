@@ -4,6 +4,8 @@ These diagrams describe the intended integration of `pcssclubs.org`, `auth.pcssc
 
 The diagrams below show the broker and website trust boundaries. They are design illustrations; confirm each deployed client and domain separately.
 
+The [nine-slide management demo](pcssclubs-auth-management-demo.pdf) is also available. Its rollout examples are presentation material; use the current [integration guide](../CONNECT_AN_APPLICATION.md) for setup and verification.
+
 ## System architecture
 
 ![System architecture](system-architecture.svg)
