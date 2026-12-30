@@ -23,6 +23,7 @@ Each website keeps its own session, content, and editor permissions. Sign-in pro
 | Operate or troubleshoot a deployment | [Operations runbook](docs/OPERATIONS.md) |
 | Publish the public overview and wiki | [GitHub publishing guide](docs/PUBLISH_GITHUB.md) |
 | Browse the public project guide | [GitHub Pages](https://aartisr.github.io/pcssclubs-auth/) and [wiki](https://github.com/aartisr/pcssclubs-auth/wiki) |
+| See project credits | [PCSS Clubs Auth credits](https://aartisr.github.io/pcssclubs-auth/credits/) |
 
 ## How sign-in works
 
@@ -193,6 +194,6 @@ npm run benchmark       # Local memory/stub diagnostic, not production capacity
 
 The standard tests use isolated memory stores and mocked OIDC providers. For the PostgreSQL storage contract, set `TEST_DATABASE_URL` to a **disposable** database before running `npm test`; the test creates and drops a temporary schema. Never point it at production.
 
-## Authorship and AI acknowledgment
+## Credits
 
-The original idea, direction, design, and responsibility for PCSS Clubs Auth belong to **[Aarti S Ravikumar](https://ai-aarti.com)**. AI tools assisted with development, testing, documentation, and refinement. The project's decisions and accountability remain with its author.
+Begun by [Aarti S Ravikumar](https://ai-aarti.com/) of [PCSS II](https://saugus.pioneercss.org/) in service of the PCSS club community. The [credits page](https://github.com/aartisr/pcss-clubs/blob/main/credits/index.html) recognizes everyone whose confirmed work helps it grow.

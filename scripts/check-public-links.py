@@ -57,21 +57,37 @@ class TableLinks(HTMLParser):
 def source_links():
     errors = []
     urls = set()
-    page = HtmlLinks()
-    page.feed((PAGES / "index.html").read_text())
-
-    for target in page.links:
-        if target.startswith("#"):
-            if target[1:] not in page.ids:
-                errors.append(f"Missing Pages anchor: {target}")
-        elif target.startswith("./"):
-            if not (PAGES / target[2:]).is_file():
-                errors.append(f"Missing Pages file: {target}")
-            urls.add(urljoin(PAGE_URL, target))
-        elif target.startswith("https://"):
-            urls.add(target)
-        else:
-            errors.append(f"Unexpected Pages URL: {target}")
+    for source in sorted(PAGES.rglob("*.html")):
+        page = HtmlLinks()
+        page.feed(source.read_text())
+        page_url = urljoin(PAGE_URL, source.relative_to(PAGES).as_posix())
+        for target in page.links:
+            if target.startswith("#"):
+                if target[1:] not in page.ids:
+                    errors.append(f"Missing Pages anchor in {source.relative_to(PAGES)}: {target}")
+            elif target.startswith("https://"):
+                urls.add(target)
+            elif target.startswith(("./", "../")):
+                destination = urljoin(page_url, target)
+                parsed = urlparse(destination)
+                base = urlparse(PAGE_URL)
+                if parsed.netloc != base.netloc or not parsed.path.startswith(base.path):
+                    errors.append(f"Pages link escapes site in {source.relative_to(PAGES)}: {target}")
+                    continue
+                relative = parsed.path[len(base.path):]
+                local = PAGES / relative
+                if local.is_dir():
+                    local /= "index.html"
+                if not local.is_file():
+                    errors.append(f"Missing Pages file in {source.relative_to(PAGES)}: {target}")
+                if parsed.fragment and local.suffix == ".html":
+                    linked = HtmlLinks()
+                    linked.feed(local.read_text())
+                    if parsed.fragment not in linked.ids:
+                        errors.append(f"Missing Pages anchor in {source.relative_to(PAGES)}: {target}")
+                urls.add(destination)
+            else:
+                errors.append(f"Unexpected Pages URL in {source.relative_to(PAGES)}: {target}")
 
     for source in sorted(WIKI.glob("*.md")):
         body = source.read_text()
