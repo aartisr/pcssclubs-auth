@@ -18,6 +18,9 @@
     "test": "tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.tests.json",
     "check:dependency-sources": "node scripts/check-dependency-sources.mjs",
+    "indexnow:sitemap": "node scripts/submit-indexnow.mjs --write-sitemap",
+    "indexnow:submit": "node scripts/submit-indexnow.mjs",
+    "indexnow:check": "node scripts/submit-indexnow.mjs --check-sitemap",
     "config:verify-prod": "npm run build && node scripts/verify-prod-env.mjs"
   },
   "dependencies": {

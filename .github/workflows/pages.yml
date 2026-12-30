@@ -6,7 +6,7 @@ on:
     paths:
       - pages/**
       - .github/workflows/pages.yml
-      - scripts/notify-indexnow.mjs
+      - scripts/submit-indexnow.mjs
   workflow_dispatch:
 
 permissions:
@@ -27,8 +27,12 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Test IndexNow submitter
+        run: node --test scripts/submit-indexnow.test.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5
+      - name: Build sitemap from every HTML page
+        run: node scripts/submit-indexnow.mjs --write-sitemap
       - name: Upload site
         uses: actions/upload-pages-artifact@v4
         with:
@@ -36,6 +40,6 @@ jobs:
       - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@v4
-      - name: Notify IndexNow of the updated page
+      - name: Submit all published pages to IndexNow
         continue-on-error: true
-        run: node scripts/notify-indexnow.mjs
+        run: node scripts/submit-indexnow.mjs

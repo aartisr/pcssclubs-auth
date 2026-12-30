@@ -4,6 +4,7 @@
 import argparse
 import re
 import sys
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 from pathlib import Path
@@ -90,6 +91,10 @@ def source_links():
         if not (PAGES / name).is_file():
             errors.append(f"Missing Pages asset: {name}")
         urls.add(urljoin(PAGE_URL, name))
+
+    for entry in ET.parse(PAGES / "sitemap.xml").iter():
+        if entry.tag.endswith("loc") and entry.text:
+            urls.add(entry.text)
 
     for name in ("system-architecture.svg", "broker-components.svg"):
         published = PAGES / name
