@@ -197,3 +197,7 @@ The standard tests use isolated memory stores and mocked OIDC providers. For the
 ## Credits
 
 Begun by [Aarti S Ravikumar](https://ai-aarti.com/) of [PCSS II](https://saugus.pioneercss.org/) in service of the PCSS club community. The [credits page](https://github.com/aartisr/pcss-clubs/blob/main/credits/index.html) recognizes everyone whose confirmed work helps it grow.
+
+## Authorship and AI acknowledgment
+
+The original idea, direction, design, and responsibility for PCSS Clubs Auth belong to [**Aarti S Ravikumar**](https://ai-aarti.com/). AI tools assisted with development, testing, documentation, and refinement. The project's decisions and accountability remain with its author.
