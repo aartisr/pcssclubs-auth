@@ -4,6 +4,8 @@
 
 This page is a decision guide. The [Vercel runbook](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/VERCEL_SETUP.md) and [operations runbook](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/OPERATIONS.md) contain the exact commands and environment variables.
 
+For a leadership briefing, start with the [visual overview](https://aartisr.github.io/pcssclubs-auth/#architecture) or the [management overview PDF](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/architecture/pcssclubs-auth-management-demo.pdf).
+
 ## What you approve
 
 **A person's identity** comes from the school provider. **A website client** is issued only for an approved site and exact callback. **Editor authority** belongs to that website, not to the broker. These are three separate decisions.

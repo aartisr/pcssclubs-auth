@@ -9,8 +9,8 @@
 
 ---
 
-[Main website →](https://pcssclubs.org/)  
-[Visual overview →](https://aartisr.github.io/pcssclubs-auth/)  
-[Created by Aarti S Ravikumar →](https://ai-aarti.com/)
-
-[Source code →](https://github.com/aartisr/pcssclubs-auth)
+- [Main website →](https://pcssclubs.org/)
+- [Visual overview →](https://aartisr.github.io/pcssclubs-auth/)
+- [Architecture diagrams →](https://aartisr.github.io/pcssclubs-auth/#architecture)
+- [Created by Aarti S Ravikumar →](https://ai-aarti.com/)
+- [Source code →](https://github.com/aartisr/pcssclubs-auth)

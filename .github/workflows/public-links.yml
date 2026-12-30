@@ -1,0 +1,25 @@
+name: Check public links
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - pages/**
+      - wiki/**
+      - docs/**
+      - scripts/check-public-links.py
+      - .github/workflows/public-links.yml
+  workflow_dispatch:
+  schedule:
+    - cron: '0 12 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check local and published links
+        run: python3 scripts/check-public-links.py --live

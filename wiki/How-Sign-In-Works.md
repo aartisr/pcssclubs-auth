@@ -22,6 +22,8 @@ Club server  → exchanges code → verifies signed identity → creates its own
 
 On a later visit to another connected site, an existing broker session may avoid another Google prompt. The new site still performs its own code exchange and creates a separate local session. Browser cookies and editor lists are not shared between sites.
 
+[View the full-size system architecture diagram](https://aartisr.github.io/pcssclubs-auth/system-architecture.svg) to see the boundaries between the websites, broker, school provider, and database.
+
 ## Two different callbacks
 
 | Connection | Production example |

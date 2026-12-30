@@ -76,6 +76,7 @@
           <a href="#how-it-works">How it works</a>
           <a href="#for-whom">Who it serves</a>
           <a href="#trust">Trust model</a>
+          <a href="#architecture">Architecture</a>
           <a class="nav-source" href="https://github.com/aartisr/pcssclubs-auth">View source <span aria-hidden="true">↗</span></a>
         </nav>
       </div>
@@ -139,6 +140,26 @@
           <div role="listitem"><span aria-hidden="true">01</span><div><h3>One client per website</h3><p>Each approved site has its own server-held secret and exact callback URL.</p></div></div>
           <div role="listitem"><span aria-hidden="true">02</span><div><h3>Sessions stay local</h3><p>Signing in to one site does not copy its session or data into another.</p></div></div>
           <div role="listitem"><span aria-hidden="true">03</span><div><h3>Editing is explicit</h3><p>A verified school account is not automatically a club editor.</p></div></div>
+        </div>
+      </section>
+
+      <section class="section section-architecture" id="architecture" aria-labelledby="architecture-title">
+        <div class="wrap">
+          <div class="section-heading">
+            <div><p class="eyebrow dark">See the boundaries</p><h2 id="architecture-title">The whole system,<br><em>in view.</em></h2></div>
+            <p>Each website has its own OIDC client, callback, session, and permissions. The broker verifies identity and issues one-time codes; it does not hold club content or editor roles.</p>
+          </div>
+          <figure class="diagram-card">
+            <figcaption><div><span class="diagram-number">01 / SYSTEM ARCHITECTURE</span><h3>From school identity to independent club sites</h3></div><a href="./system-architecture.svg">Open full-size diagram <span aria-hidden="true">↗</span></a></figcaption>
+            <div class="diagram-scroll"><p class="diagram-swipe">Swipe sideways to explore the complete diagram →</p><img src="./system-architecture.svg" width="1434" height="390" loading="lazy" alt="A browser visits the Pioneer Clubs portal or a club website. Each site uses its own OIDC client and session to connect to the shared broker, which verifies school identity and uses PostgreSQL for its records."></div>
+          </figure>
+          <details class="component-details">
+            <summary>Explore the broker's internal components <span aria-hidden="true">＋</span></summary>
+            <div class="component-inner"><p>The HTTP routes, school identity adapter, token service, and storage adapter are separate parts of the broker. Production uses PostgreSQL; memory storage supports local development.</p>
+              <figure class="diagram-card"><figcaption><div><span class="diagram-number">02 / BROKER COMPONENTS</span><h3>How the shared service is assembled</h3></div><a href="./broker-components.svg">Open full-size diagram <span aria-hidden="true">↗</span></a></figcaption><div class="diagram-scroll"><p class="diagram-swipe">Swipe sideways to explore the complete diagram →</p><img src="./broker-components.svg" width="1073" height="511" loading="lazy" alt="The host adapter connects to the service composition root. Separate HTTP routes, school OIDC, token, and store components handle requests. PostgreSQL is the production store; the memory adapter is for local development."></div></figure>
+            </div>
+          </details>
+          <p class="architecture-note">These diagrams describe the intended integration. See the <a href="https://github.com/aartisr/pcssclubs-auth/blob/main/docs/architecture/README.md">architecture guide</a> and <a href="https://github.com/aartisr/pcssclubs-auth/blob/main/docs/CONNECT_AN_APPLICATION.md#verify-each-website">website verification checklist</a> before treating any production client as connected.</p>
         </div>
       </section>
 

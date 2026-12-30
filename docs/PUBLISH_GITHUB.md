@@ -22,6 +22,10 @@ GitHub's [publishing-source guide](https://docs.github.com/en/pages/getting-star
 
 GitHub's [wiki guide](https://docs.github.com/en/communities/documenting-your-project-with-wikis/adding-or-editing-wiki-pages) explains the separate wiki Git repository. The files in `wiki/` are the editable source; changes to them do **not** publish to the GitHub wiki until the script is run and its push succeeds.
 
+## Check public links and diagrams
+
+Run `python3 scripts/check-public-links.py` before publishing. It checks local Pages files, page anchors, wiki targets, and that the Pages diagram copies match the source files in `docs/architecture/`. After Pages and the wiki have both been published, run `python3 scripts/check-public-links.py --live` to check the public destinations and document anchors. The [public link workflow](../.github/workflows/public-links.yml) repeats the live check on relevant pushes and weekly. An external site's network or access policy can affect a live check; investigate its response before changing an intended destination.
+
 ## Discoverability and attribution
 
 The Pages site has a descriptive title and page summary, a canonical URL, a visible author link, Person and WebPage structured data, social sharing metadata, and an XML [sitemap](https://aartisr.github.io/pcssclubs-auth/sitemap.xml). The wiki and repository README link to the same author and main club website. Keep the author name and `https://ai-aarti.com/` link consistent whenever the public explanation changes. After each Pages deployment, the workflow uses a public key file in `pages/` to notify [IndexNow](https://www.indexnow.org/faq.html) of the updated page; the notification is informational and does not block deployment if its service is temporarily unavailable.
