@@ -34,8 +34,9 @@ class HtmlLinks(HTMLParser):
 
 
 class TableLinks(HTMLParser):
-    def __init__(self):
+    def __init__(self, page_url):
         super().__init__()
+        self.page_url = page_url
         self.depth = 0
         self.links = set()
 
@@ -45,7 +46,7 @@ class TableLinks(HTMLParser):
         elif tag == "a" and self.depth:
             href = dict(attrs).get("href")
             if href:
-                self.links.add(urljoin("https://github.com", href))
+                self.links.add(urljoin(self.page_url, href))
 
     def handle_endtag(self, tag):
         if tag == "table":
@@ -111,6 +112,7 @@ def live_check(url):
             body = response.read()
             content_type = response.headers.get("Content-Type", "")
             status = response.status
+            page_url = response.url
     except HTTPError as error:
         return f"HTTP {error.code}: {url}"
     except (URLError, TimeoutError) as error:
@@ -118,7 +120,7 @@ def live_check(url):
 
     fragment = urlparse(url).fragment
     if url.rstrip("/") == WIKI_URL.rstrip("/"):
-        table = TableLinks()
+        table = TableLinks(page_url)
         table.feed(body.decode("utf-8", "ignore"))
         targets = re.findall(
             r"^\|.*\|\s*\[[^\]]+\]\(([^)]+)\)\s*\|$",
