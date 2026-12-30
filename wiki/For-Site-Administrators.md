@@ -23,7 +23,7 @@ Before approving a club client, verify the club and advisor through the school's
 | Permissions | Ordinary members cannot edit; explicitly approved editors can. |
 | Operations | PostgreSQL migrations, backup/restore, monitoring, cleanup, and rollback are checked in the deployment environment. |
 
-The Club Login Lab can test the broker's own path. It does **not** prove that the portal or a club site has a working session. See [[How sign-in works|How-Sign-In-Works]] and the [website verification checklist](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/CONNECT_AN_APPLICATION.md#verify-each-website).
+The Club Login Lab can test the broker's own path. It does **not** prove that the portal or a club site has a working session. See [how sign-in works](How-Sign-In-Works) and the [website verification checklist](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/CONNECT_AN_APPLICATION.md#verify-each-website).
 
 ---
 

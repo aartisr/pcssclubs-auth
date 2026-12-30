@@ -11,11 +11,11 @@ PCSS Clubs Auth is the shared OpenID Connect (OIDC) sign-in service designed for
 | You are… | Start here |
 | --- | --- |
 | A student or visitor | [Pioneer Clubs](https://pcssclubs.org/) |
-| A club owner connecting an approved website | [[For club owners|For-Club-Owners]] |
-| A school reviewer or site administrator | [[For site administrators|For-Site-Administrators]] |
-| A developer working locally | [[Run locally|Run-Locally]] |
-| Curious about the security model | [[How sign-in works|How-Sign-In-Works]] |
-| Solving a sign-in problem | [[Troubleshooting|Troubleshooting]] |
+| A club owner connecting an approved website | [For club owners](For-Club-Owners) |
+| A school reviewer or site administrator | [For site administrators](For-Site-Administrators) |
+| A developer working locally | [Run locally](Run-Locally) |
+| Curious about the security model | [How sign-in works](How-Sign-In-Works) |
+| Solving a sign-in problem | [Troubleshooting](Troubleshooting) |
 
 ## The idea in one minute
 

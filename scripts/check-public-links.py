@@ -33,6 +33,25 @@ class HtmlLinks(HTMLParser):
                 self.links.append(attrs[key])
 
 
+class TableLinks(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+        self.links = set()
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "table":
+            self.depth += 1
+        elif tag == "a" and self.depth:
+            href = dict(attrs).get("href")
+            if href:
+                self.links.add(urljoin("https://github.com", href))
+
+    def handle_endtag(self, tag):
+        if tag == "table":
+            self.depth -= 1
+
+
 def source_links():
     errors = []
     urls = set()
@@ -54,18 +73,14 @@ def source_links():
 
     for source in sorted(WIKI.glob("*.md")):
         body = source.read_text()
+        if "[[" in body:
+            errors.append(f"Wiki-style link syntax in {source.name}; use standard Markdown links")
         for target in re.findall(r"\[[^\]]+\]\(([^)]+)\)", body):
             if target.startswith("https://"):
                 urls.add(target)
             elif target.startswith("http://"):
                 errors.append(f"Insecure wiki URL in {source.name}: {target}")
             elif not (WIKI / f"{target}.md").is_file():
-                errors.append(f"Missing wiki page in {source.name}: {target}")
-            else:
-                urls.add(urljoin(WIKI_URL, target))
-        for label, target in re.findall(r"\[\[([^\]|]+)(?:\|([^\]]+))?\]\]", body):
-            target = target or label.replace(" ", "-")
-            if not (WIKI / f"{target}.md").is_file():
                 errors.append(f"Missing wiki page in {source.name}: {target}")
             else:
                 urls.add(urljoin(WIKI_URL, target))
@@ -102,6 +117,17 @@ def live_check(url):
         return f"Request failed ({error}): {url}"
 
     fragment = urlparse(url).fragment
+    if url.rstrip("/") == WIKI_URL.rstrip("/"):
+        table = TableLinks()
+        table.feed(body.decode("utf-8", "ignore"))
+        targets = re.findall(
+            r"^\|.*\|\s*\[[^\]]+\]\(([^)]+)\)\s*\|$",
+            (WIKI / "Home.md").read_text(),
+            re.MULTILINE,
+        )
+        expected = {urljoin(WIKI_URL, target) for target in targets}
+        if missing := expected - table.links:
+            return f"Missing clickable wiki table links: {', '.join(sorted(missing))}"
     if fragment and "html" in content_type:
         destination = HtmlLinks()
         destination.feed(body.decode("utf-8", "ignore"))
