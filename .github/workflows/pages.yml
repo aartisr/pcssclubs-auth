@@ -6,6 +6,7 @@ on:
     paths:
       - pages/**
       - .github/workflows/pages.yml
+      - scripts/notify-indexnow.mjs
   workflow_dispatch:
 
 permissions:
@@ -35,3 +36,6 @@ jobs:
       - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Notify IndexNow of the updated page
+        continue-on-error: true
+        run: node scripts/notify-indexnow.mjs
