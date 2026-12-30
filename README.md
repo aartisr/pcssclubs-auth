@@ -2,7 +2,7 @@
 
 **One school sign-in. Independent, accountable club websites.**
 
-Created by **[Aarti S Ravikumar](https://ai-aarti.com/)**. [Explore the visual overview](https://aartisr.github.io/pcssclubs-auth/) or visit the [Pioneer Clubs website](https://pcssclubs.org/).
+[Explore the visual overview](https://aartisr.github.io/pcssclubs-auth/) or visit the [Pioneer Clubs website](https://pcssclubs.org/).
 
 PCSS Clubs Auth is the OpenID Connect (OIDC) service for the [Pioneer Clubs portal](https://github.com/aartisr/pcss-clubs) and approved club sites such as [PCSS II Robotics](https://github.com/aartisr/pcss-robotics). It verifies a school account through an upstream identity provider, then gives each connected website a secure way to sign that person in.
 
