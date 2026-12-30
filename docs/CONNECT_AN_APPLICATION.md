@@ -123,3 +123,7 @@ Locally, start the broker and open `http://localhost:4000/lab`. The memory store
 In Production, the Lab is hidden unless `AUTH_LAB_ACCESS_KEY` is configured. Set a distinct `AUTH_LAB_CLIENT_SECRET` and redeploy to create or verify its `auth-lab` registration. Client creation and rotation additionally require `AUTH_CLIENT_ADMIN_KEY`, a verified school session, and an exact-origin request. The Lab displays only newly issued secrets, never stored secrets. [Vercel setup](VERCEL_SETUP.md#club-login-lab-setup) has the configuration steps.
 
 For deployment details, return to the [repository README](../README.md) or the [Vercel runbook](VERCEL_SETUP.md). Never paste client secrets, database URLs, tokens, or session cookies into issues or chat.
+
+---
+
+Created by [Aarti S Ravikumar](https://ai-aarti.com/).

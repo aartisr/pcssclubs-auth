@@ -2,6 +2,8 @@
 
 **One school sign-in. Independent, accountable club websites.**
 
+Created by **[Aarti S Ravikumar](https://ai-aarti.com/)**. [Explore the visual overview](https://aartisr.github.io/pcssclubs-auth/) or visit the [Pioneer Clubs website](https://pcssclubs.org/).
+
 PCSS Clubs Auth is the OpenID Connect (OIDC) service for the [Pioneer Clubs portal](https://github.com/aartisr/pcss-clubs) and approved club sites such as [PCSS II Robotics](https://github.com/aartisr/pcss-robotics). It verifies a school account through an upstream identity provider, then gives each connected website a secure way to sign that person in.
 
 Each website keeps its own session, content, and editor permissions. Sign-in proves **who someone is**; it does not make them an editor of every club.
@@ -20,6 +22,7 @@ Each website keeps its own session, content, and editor permissions. Sign-in pro
 | Deploy with Google, Neon, and Vercel | [Vercel setup](docs/VERCEL_SETUP.md) |
 | Operate or troubleshoot a deployment | [Operations runbook](docs/OPERATIONS.md) |
 | Publish the public overview and wiki | [GitHub publishing guide](docs/PUBLISH_GITHUB.md) |
+| Browse the public project guide | [GitHub Pages](https://aartisr.github.io/pcssclubs-auth/) and [wiki](https://github.com/aartisr/pcssclubs-auth/wiki) |
 
 ## How sign-in works
 
@@ -192,4 +195,4 @@ The standard tests use isolated memory stores and mocked OIDC providers. For the
 
 ## Authorship and AI acknowledgment
 
-The original idea, direction, design, and responsibility for PCSS Clubs Auth belong to **[Aarti S. Ravikumar](https://ai-aarti.com)**. AI tools assisted with development, testing, documentation, and refinement. The project's decisions and accountability remain with its author.
+The original idea, direction, design, and responsibility for PCSS Clubs Auth belong to **[Aarti S Ravikumar](https://ai-aarti.com)**. AI tools assisted with development, testing, documentation, and refinement. The project's decisions and accountability remain with its author.

@@ -83,3 +83,7 @@ The migration runner applies ordered migrations in a transaction under a Postgre
 3. Rotate the affected client secret.
 4. Review audit events.
 5. Re-enable only after callback and redirect URI configuration is verified.
+
+---
+
+Created by [Aarti S Ravikumar](https://ai-aarti.com/).

@@ -37,4 +37,4 @@ The broker flow and local tests are implemented. The repository states that the 
 
 ## Authorship and AI acknowledgment
 
-The original idea, direction, and design are the work of **[Aarti S. Ravikumar](https://ai-aarti.com)**, who is responsible for the project's use of AI. AI tools assisted with development, testing, documentation, and these presentation materials. The choices made with that assistance, and the accountability for them, remain with the author.
+The original idea, direction, and design are the work of **[Aarti S Ravikumar](https://ai-aarti.com)**, who is responsible for the project's use of AI. AI tools assisted with development, testing, documentation, and these presentation materials. The choices made with that assistance, and the accountability for them, remain with the author.

@@ -200,3 +200,7 @@ curl -fsS https://auth.pcssclubs.org/.well-known/jwks.json
 Check that discovery's `issuer` is exactly `https://auth.pcssclubs.org`, JWKS contains the expected public key, and `/health/ready` is successful with PostgreSQL. Call `/internal/cleanup` without a bearer token and expect `401`; check an authenticated scheduled call and its logs. Test an actual broker login and one-time code exchange through each adapted client. Confirm a non-editor may authenticate without getting edit access, and a session on one club app does not automatically expose the other's local data. Record the deployment, migration version, client IDs (never secrets), key ID, and rollback procedure in the operations log.
 
 See [Operations](OPERATIONS.md) for backup, migration, rotation, monitoring, and incident procedures. Vercel references: [Hono deployment](https://vercel.com/docs/frameworks/backend/hono), [Postgres Marketplace](https://vercel.com/docs/postgres), [Vercel CLI](https://vercel.com/docs/cli), and [Cron configuration](https://vercel.com/docs/project-configuration/vercel-json#crons).
+
+---
+
+Created by [Aarti S Ravikumar](https://ai-aarti.com/).

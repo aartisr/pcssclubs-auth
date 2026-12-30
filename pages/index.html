@@ -4,14 +4,64 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#102b38">
-    <meta name="description" content="Explore the shared sign-in design for Pioneer Clubs and independent PCSS club websites. One school identity, separate club permissions.">
+    <meta name="description" content="How PCSS Clubs Auth uses OpenID Connect (OIDC) to connect Pioneer Clubs and approved club websites with one school sign-in and separate site permissions. Created by Aarti S Ravikumar.">
+    <meta name="author" content="Aarti S Ravikumar">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <link rel="canonical" href="https://aartisr.github.io/pcssclubs-auth/">
+    <link rel="author" href="https://ai-aarti.com/">
     <meta property="og:type" content="website">
+    <meta property="og:site_name" content="PCSS Clubs Auth">
     <meta property="og:title" content="PCSS Clubs Auth — One school sign-in, independent club sites">
-    <meta property="og:description" content="A clear guide to the shared sign-in behind Pioneer Clubs and approved club websites.">
+    <meta property="og:description" content="Understand the OIDC sign-in design for Pioneer Clubs and approved club sites. Created by Aarti S Ravikumar.">
     <meta property="og:url" content="https://aartisr.github.io/pcssclubs-auth/">
+    <meta property="og:image" content="https://aartisr.github.io/pcssclubs-auth/social-card.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="PCSS Clubs Auth: one school sign-in, independent club sites. Created by Aarti S Ravikumar.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="PCSS Clubs Auth — One school sign-in">
+    <meta name="twitter:description" content="A clear guide to the OIDC sign-in design for Pioneer Clubs and approved club websites, by Aarti S Ravikumar.">
+    <meta name="twitter:image" content="https://aartisr.github.io/pcssclubs-auth/social-card.png">
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Person",
+            "@id": "https://aartisr.github.io/pcssclubs-auth/#author",
+            "name": "Aarti S Ravikumar",
+            "url": "https://ai-aarti.com/"
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://aartisr.github.io/pcssclubs-auth/#website",
+            "url": "https://aartisr.github.io/pcssclubs-auth/",
+            "name": "PCSS Clubs Auth",
+            "description": "An accessible guide to the shared OpenID Connect sign-in design for Pioneer Clubs and approved club websites.",
+            "creator": { "@id": "https://aartisr.github.io/pcssclubs-auth/#author" }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://aartisr.github.io/pcssclubs-auth/#webpage",
+            "url": "https://aartisr.github.io/pcssclubs-auth/",
+            "name": "PCSS Clubs Auth — One school sign-in, independent club sites",
+            "description": "How PCSS Clubs Auth uses OpenID Connect to connect Pioneer Clubs and approved club websites with one school sign-in and separate site permissions.",
+            "isPartOf": { "@id": "https://aartisr.github.io/pcssclubs-auth/#website" },
+            "author": { "@id": "https://aartisr.github.io/pcssclubs-auth/#author" },
+            "about": {
+              "@type": "SoftwareSourceCode",
+              "name": "PCSS Clubs Auth",
+              "codeRepository": "https://github.com/aartisr/pcssclubs-auth",
+              "programmingLanguage": "TypeScript",
+              "creator": { "@id": "https://aartisr.github.io/pcssclubs-auth/#author" }
+            }
+          }
+        ]
+      }
+    </script>
     <link rel="icon" href="./favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="./styles.css">
-    <title>PCSS Clubs Auth · One school sign-in</title>
+    <title>PCSS Clubs Auth | OIDC Sign-In for Pioneer Clubs | Aarti S Ravikumar</title>
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
@@ -92,9 +142,19 @@
         </div>
       </section>
 
+      <section class="section section-answers wrap" id="questions" aria-labelledby="answers-title">
+        <div class="section-heading compact"><div><p class="eyebrow dark">Quick answers</p><h2 id="answers-title">The questions<br><em>behind the sign-in.</em></h2></div><p>Short answers for readers looking for the project, its author, or its security boundaries.</p></div>
+        <div class="answer-grid">
+          <article><h3>What is PCSS Clubs Auth?</h3><p>It is an OpenID Connect (OIDC) broker designed to provide a shared school sign-in for the <a href="https://pcssclubs.org/">Pioneer Clubs portal</a> and approved independent club websites. This page explains its design; each website must complete its own setup and end-to-end checks.</p></article>
+          <article><h3>Does one sign-in give access to every club?</h3><p>No. The broker verifies identity. Each website exchanges its own one-time code, creates its own session, and decides who can view or edit its content.</p></article>
+          <article><h3>Who created it?</h3><p><a href="https://ai-aarti.com/">Aarti S Ravikumar</a> originated and directs PCSS Clubs Auth. AI tools assisted development and documentation; the project decisions and accountability remain with its author.</p></article>
+          <article><h3>Where can I learn more?</h3><p>Read the <a href="https://github.com/aartisr/pcssclubs-auth/wiki">plain-language wiki</a>, inspect the <a href="https://github.com/aartisr/pcssclubs-auth/blob/main/docs/architecture/README.md">architecture diagrams</a>, or see the <a href="https://github.com/aartisr/pcssclubs-auth">source code</a>. Visit <a href="https://pcssclubs.org/">Pioneer Clubs</a> for the main club website.</p></article>
+        </div>
+      </section>
+
       <section class="section section-next" aria-labelledby="next-title"><div class="wrap next-inner"><div><p class="eyebrow">Start with the community</p><h2 id="next-title">The technology serves the clubs.</h2><p>Discover what students are building, or explore the open implementation and its documented rollout checks.</p></div><div class="next-actions"><a class="button button-light" href="https://pcssclubs.org/">Go to Pioneer Clubs <span aria-hidden="true">↗</span></a><a class="button button-outline" href="https://github.com/aartisr/pcssclubs-auth">Explore the code <span aria-hidden="true">↗</span></a></div></div></section>
     </main>
 
-    <footer class="site-footer"><div class="wrap footer-inner"><div><strong>PCSS Clubs Auth</strong><p>Built in service of the PCSS club community by <a href="https://ai-aarti.com/">Aarti S. Ravikumar</a>.</p></div><div class="footer-links"><a href="https://pcssclubs.org/">Pioneer Clubs</a><a href="https://github.com/aartisr/pcssclubs-auth/wiki">Wiki</a><a href="https://github.com/aartisr/pcssclubs-auth">Source</a></div></div></footer>
+    <footer class="site-footer"><div class="wrap footer-inner"><div><strong>PCSS Clubs Auth</strong><p>Created by <a id="author" rel="author" href="https://ai-aarti.com/">Aarti S Ravikumar</a> in service of the PCSS club community.</p></div><div class="footer-links"><a href="https://pcssclubs.org/">Pioneer Clubs</a><a href="https://github.com/aartisr/pcssclubs-auth/wiki">Wiki</a><a href="https://github.com/aartisr/pcssclubs-auth">Source</a></div></div></footer>
   </body>
 </html>

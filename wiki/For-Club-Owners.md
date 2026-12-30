@@ -16,3 +16,7 @@ This path is for a club that already has an **approved website and hostname** un
 If you lose the secret, the owner page can rotate it. The previous secret remains valid for one hour while you update your deployment. Never put a secret in browser JavaScript, Git, an issue, or a chat message.
 
 For exact configuration and recovery details, use the [current club integration guide](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/CONNECT_AN_APPLICATION.md#connect-an-individual-club). If you need a **new website**, use the separate request path on [Pioneer Clubs](https://pcssclubs.org/).
+
+---
+
+Created by [Aarti S Ravikumar](https://ai-aarti.com/).

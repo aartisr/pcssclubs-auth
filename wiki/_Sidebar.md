@@ -11,4 +11,6 @@
 
 [Main website →](https://pcssclubs.org/)  
 [Visual overview →](https://aartisr.github.io/pcssclubs-auth/)  
+[Created by Aarti S Ravikumar →](https://ai-aarti.com/)
+
 [Source code →](https://github.com/aartisr/pcssclubs-auth)

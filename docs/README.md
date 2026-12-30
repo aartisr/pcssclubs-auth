@@ -218,3 +218,7 @@ The checked-in [`vercel.json`](../vercel.json) Build Command applies migrations 
 Use an isolated Preview database and provider credentials for preview deployments. Verify `/health/ready`, the OIDC discovery document, and a complete login/token flow before promoting to Production. Be aware that Vercel's first deployment may target Production; configure production variables and the production database deliberately before deploying. The Vercel Cron configuration runs bounded expired-record cleanup daily; if the selected Vercel plan does not support the configured schedule, use an external scheduler to call `GET /internal/cleanup` with `Authorization: Bearer $CRON_SECRET`.
 
 Vercel replaces `x-real-ip` with its client IP value; the Vercel adapter uses that trusted platform header for rate limits. The Node adapter instead uses the TCP peer address. Do not copy arbitrary forwarding headers into either resolver.
+
+---
+
+Created by [Aarti S Ravikumar](https://ai-aarti.com/).

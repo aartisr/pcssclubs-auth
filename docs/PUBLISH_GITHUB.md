@@ -22,9 +22,21 @@ GitHub's [publishing-source guide](https://docs.github.com/en/pages/getting-star
 
 GitHub's [wiki guide](https://docs.github.com/en/communities/documenting-your-project-with-wikis/adding-or-editing-wiki-pages) explains the separate wiki Git repository. The files in `wiki/` are the editable source; changes to them do **not** publish to the GitHub wiki until the script is run and its push succeeds.
 
+## Discoverability and attribution
+
+The Pages site has a descriptive title and page summary, a canonical URL, a visible author link, Person and WebPage structured data, social sharing metadata, and an XML [sitemap](https://aartisr.github.io/pcssclubs-auth/sitemap.xml). The wiki and repository README link to the same author and main club website. Keep the author name and `https://ai-aarti.com/` link consistent whenever the public explanation changes.
+
+After publishing an update, confirm that the Pages URL, its social image, and its sitemap return HTTP 200. A maintainer who controls the `aartisr.github.io` property can add it to [Google Search Console](https://search.google.com/search-console/about) and [Bing Webmaster Tools](https://www.bing.com/webmasters/) and submit the sitemap. GitHub Pages is hosted in a project subdirectory, so a `robots.txt` placed in `pages/` would **not** become the host-root `https://aartisr.github.io/robots.txt` that crawlers normally check; do not treat a project-level file as a crawl directive for this host.
+
+Search engines and AI answer systems choose when to crawl, index, rank, cite, or display an author. The site provides clear evidence and accessible content, but metadata cannot guarantee a result or a particular search snippet. The main `pcssclubs.org` website has a separate domain and needs its own search setup and sitemap.
+
 ## Review before calling either surface live
 
 - Pages workflow succeeded, and the published URL opens without a 404.
 - Wiki pages and sidebar are present at the GitHub wiki URL.
 - Main website links point to `https://pcssclubs.org/`; the auth broker has its own domain.
 - The site and wiki describe rollout status accurately; they do not imply that a specific production client passed sign-in tests.
+
+---
+
+Created by [Aarti S Ravikumar](https://ai-aarti.com/).

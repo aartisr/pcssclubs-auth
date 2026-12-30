@@ -15,3 +15,7 @@ Start at the **website's** sign-in control. A healthy broker endpoint alone cann
 | Member can sign in but cannot edit | Check the site's explicit editor allowlist and verified school email policy. |
 
 Do not paste tokens, cookies, client secrets, or database URLs into issues or chat. Share HTTP status codes and redacted errors instead. The [integration guide](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/CONNECT_AN_APPLICATION.md#verify-each-website) and [operations runbook](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/OPERATIONS.md) have the full checks.
+
+---
+
+Created by [Aarti S Ravikumar](https://ai-aarti.com/).

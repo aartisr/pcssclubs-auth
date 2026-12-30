@@ -24,3 +24,7 @@ The **school identity provider** verifies the person. The **shared broker** issu
 The source code and current setup instructions live in the [PCSS Clubs Auth repository](https://github.com/aartisr/pcssclubs-auth). The [Pages overview](https://aartisr.github.io/pcssclubs-auth/) gives a visual introduction. The [architecture diagrams](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/architecture/README.md) show the trust boundaries.
 
 **Rollout note:** This wiki explains the implemented design. A deployed portal or club site must still pass its own client registration, configuration, and end-to-end sign-in checks before its production integration is considered verified.
+
+---
+
+Created by [Aarti S Ravikumar](https://ai-aarti.com/).

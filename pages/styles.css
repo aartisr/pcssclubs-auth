@@ -116,6 +116,13 @@ h2 em { color: #28706d; }
 .trust-list h3 { margin-bottom: .4rem; font-family: Georgia, serif; font-size: 1.42rem; font-weight: 400; }
 .trust-list p { max-width: 26rem; margin: 0; color: var(--ink-soft); font-size: .88rem; line-height: 1.65; }
 
+.section-answers { border-top: 1px solid var(--line); }
+.answer-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+.answer-grid article { padding: 2rem; border: 1px solid var(--line); border-radius: .9rem; background: var(--paper); }
+.answer-grid h3 { margin-bottom: .7rem; font-family: Georgia, serif; font-size: 1.5rem; font-weight: 400; }
+.answer-grid p { margin-bottom: 0; color: var(--ink-soft); font-size: .9rem; line-height: 1.72; }
+.answer-grid a { color: #1d6464; font-weight: 800; }
+
 .section-next { background: var(--ink); color: #fff; }
 .next-inner { display: flex; justify-content: space-between; align-items: center; gap: 3rem; }
 .next-inner > div:first-child { max-width: 38rem; }
@@ -162,7 +169,7 @@ h2 em { color: #28706d; }
   .principle-inner span:not(.principle-dot) { width: 100%; }
   .section-heading, .next-inner { display: block; }
   .section-heading > p { margin: 1.5rem 0 0; }
-  .steps, .audience-grid, .section-trust { grid-template-columns: 1fr; }
+  .steps, .audience-grid, .section-trust, .answer-grid { grid-template-columns: 1fr; }
   .steps li { min-height: 0; }
   .step-number { margin-bottom: 1.5rem; }
   .audience-card { min-height: 19rem; }

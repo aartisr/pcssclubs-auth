@@ -14,3 +14,7 @@ For a first run, follow the [repository quick start](https://github.com/aartisr/
 The memory store resets on restart. It includes local-only Robotics clients on ports 3000 and 3010. Use [PostgreSQL and separate client registrations](https://github.com/aartisr/pcssclubs-auth#postgresql-and-client-registration) for durable or multi-site tests. Never deploy local fixture secrets.
 
 For installation and test commands, use the [technical guide](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/README.md). For a development Neon branch, use [local Neon verification](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/VERCEL_SETUP.md#verify-neon-locally).
+
+---
+
+Created by [Aarti S Ravikumar](https://ai-aarti.com/).

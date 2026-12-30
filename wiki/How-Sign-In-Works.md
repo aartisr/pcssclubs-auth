@@ -31,3 +31,7 @@ On a later visit to another connected site, an existing broker session may avoid
 | Broker → an independent club | That club's exact registered callback |
 
 These are examples of intended hosts, not proof of live deployment. [Read the source architecture diagrams](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/architecture/README.md) or the [application integration contract](https://github.com/aartisr/pcssclubs-auth/blob/main/docs/CONNECT_AN_APPLICATION.md#application-implementation-contract).
+
+---
+
+Created by [Aarti S Ravikumar](https://ai-aarti.com/).
