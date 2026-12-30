@@ -10,6 +10,9 @@ on:
       - scripts/check-public-links.py
       - .github/workflows/public-links.yml
   workflow_dispatch:
+  workflow_run:
+    workflows: [Publish GitHub Pages]
+    types: [completed]
   schedule:
     - cron: '0 12 * * 1'
 
@@ -17,9 +20,18 @@ permissions:
   contents: read
 
 jobs:
-  links:
+  source-links:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check local and published links
+      - name: Check source links and diagram copies
+        run: python3 scripts/check-public-links.py
+
+  published-links:
+    if: github.event_name != 'push' && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check published destinations and anchors
         run: python3 scripts/check-public-links.py --live

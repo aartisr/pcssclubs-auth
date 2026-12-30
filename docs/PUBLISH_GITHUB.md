@@ -24,7 +24,7 @@ GitHub's [wiki guide](https://docs.github.com/en/communities/documenting-your-pr
 
 ## Check public links and diagrams
 
-Run `python3 scripts/check-public-links.py` before publishing. It checks local Pages files, page anchors, wiki targets, and that the Pages diagram copies match the source files in `docs/architecture/`. After Pages and the wiki have both been published, run `python3 scripts/check-public-links.py --live` to check the public destinations and document anchors. The [public link workflow](../.github/workflows/public-links.yml) repeats the live check on relevant pushes and weekly. An external site's network or access policy can affect a live check; investigate its response before changing an intended destination.
+Run `python3 scripts/check-public-links.py` before publishing. It checks local Pages files, page anchors, wiki targets, and that the Pages diagram copies match the source files in `docs/architecture/`. After Pages and the wiki have both been published, run `python3 scripts/check-public-links.py --live` to check the public destinations and document anchors. The [public link workflow](../.github/workflows/public-links.yml) checks source links on relevant pushes, checks live links after a successful Pages deployment, and repeats the live check weekly. An external site's network or access policy can affect a live check; investigate its response before changing an intended destination.
 
 ## Discoverability and attribution
 
