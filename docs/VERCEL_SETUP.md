@@ -4,7 +4,7 @@ This runbook is for the broker in this repository. The intended production issue
 
 ## The path to a working login
 
-1. **Local broker:** Configure the development Google Web client and run the broker; use `/lab` to complete a simulated sign-in ([section A](#a-local-broker-setup)).
+1. **Local broker:** Configure the development Google Web client and run the broker; use `/lab` for a real provider sign-in through the Lab's test client ([section A](#a-local-broker-setup)).
 2. **Production dependencies:** Prepare a separate Production Google Web client, a dedicated Neon Production branch, and stable secrets ([section B](#b-prepare-production-dependencies)).
 3. **Vercel deployment:** Set the Production environment variables, domain, and build settings; confirm migrations and readiness ([section C](#c-configure-the-vercel-project)).
 4. **Application integration:** Provision distinct portal and Robotics clients, then configure each application to use the broker ([connect an application](CONNECT_AN_APPLICATION.md) and [section D](#d-register-portal-and-robotics-as-broker-clients)).
@@ -73,7 +73,7 @@ The central portal's source supports broker mode, but its Production client regi
    npm test
    ```
 
-   If `npm test` cannot create the `tsx` IPC socket in a restricted shell, try `node --import tsx --test tests/*.test.ts` instead. These automated tests exercise isolated, mocked identity flows; the browser login in step 5 is still required to validate the actual Google client.
+   If `npm test` cannot create the `tsx` IPC socket in a restricted shell, try `node --import tsx --test tests/*.test.ts` instead. These automated tests exercise isolated, mocked identity flows; the browser login described in step 2 is still required to validate the actual Google client.
 
 ### Verify Neon locally
 
@@ -118,7 +118,7 @@ Generate a stable PKCS#8 RSA private key of at least 2048 bits and store it in V
 2. Add `auth.pcssclubs.org` as the Production domain for the broker project. Point the DNS records where Vercel instructs; confirm its certificate is valid and that the domain resolves to **this project**, not to the portal or Robotics project. Keep `AUTH_ORIGIN` exactly `https://auth.pcssclubs.org` without a trailing path.
 3. Set the following environment variables in the Vercel **Production** environment. Mark credentials and keys as sensitive/encrypted in the dashboard. Do not enter placeholder values.
 
-   An ignored local `.env.prod` in this checkout holds separate Production Google/Neon credentials and generated Production secrets. Run `npm run config:verify-prod` before copying values into Vercel. The validator checks shape, matching pooled/direct Neon endpoints, signing key, and separation from `.env.local` without printing secrets. Vercel does **not** load `.env.prod` automatically; enter its values in the dashboard's Production environment, and redeploy after changes. Do not commit, upload, or paste the file itself. Generate a separate stable `AUTH_LAB_CLIENT_SECRET` before deployment if you want the build to create the dedicated lab client; if that client was already provisioned manually, use its existing issued secret instead.
+   If you use an ignored local `.env.prod` to prepare separate Production Google/Neon credentials and generated secrets, run `npm run config:verify-prod` before copying values into Vercel. The validator checks shape, matching pooled/direct Neon endpoints, signing key, and separation from `.env.local` without printing secrets. Vercel does **not** load `.env.prod` automatically; enter its values in the dashboard's Production environment, and redeploy after changes. Do not commit, upload, or paste the file itself. Generate a separate stable `AUTH_LAB_CLIENT_SECRET` before deployment if you want the build to create the dedicated lab client; if that client was already provisioned manually, use its existing issued secret instead.
 
    | Variable | Production value |
    | --- | --- |
@@ -168,7 +168,7 @@ These instructions describe the required project settings; verify the actual Ver
 
 After PostgreSQL migrations, register each client against the **same environment's** broker database. The CLI prints each generated client secret once; store it in the respective application's server-side deployment secrets. Use a distinct client ID per app and environment.
 
-The portal's Production client ID is `portal-prod`. Create it through the guarded Lab administrator flow in the [website integration guide](CONNECT_AN_APPLICATION.md#connect-the-central-portal), or use the CLI alternative there when direct database access is appropriate. Register Robotics separately only after its broker integration and exact callback have been confirmed. For example:
+The documented Production client ID for the portal rollout is `portal-prod`. Create or confirm it through the guarded Lab administrator flow in the [website integration guide](CONNECT_AN_APPLICATION.md#connect-the-central-portal), or use the CLI alternative there when direct database access is appropriate. Register Robotics separately only after its broker integration and exact callback have been confirmed. For example:
 
 ```sh
 npm run client:provision -- --client-id robotics-prod --display-name "PCSS II Robotics" \

@@ -24,7 +24,7 @@ Register `https://auth.pcssclubs.org/callback` on the **Production Google Web cl
 
 ## Connect the central portal
 
-The portal is the first Production website to connect. Its broker client ID is `portal-prod`, callback is `https://pcssclubs.org/api/auth/callback`, and post logout URL is `https://pcssclubs.org/`. The club-owner request page is for club subdomains; it cannot register the portal.
+For the documented portal rollout, use broker client ID `portal-prod`, callback `https://pcssclubs.org/api/auth/callback`, and post logout URL `https://pcssclubs.org/`. Confirm the actual registration and deployed portal settings before treating the integration as live. The club-owner request page is for club subdomains; it cannot register the portal.
 
 1. **Prepare broker administration.** In the auth broker's Vercel **Production** environment, set a unique `AUTH_LAB_ACCESS_KEY` (32+ characters), a different `AUTH_CLIENT_ADMIN_KEY` (32+ characters), and a separate stable `AUTH_LAB_CLIENT_SECRET` (16+ characters). Redeploy the **broker**. The build creates or verifies its dedicated `auth-lab` client. Check `/health/ready` and the build log. See [Lab production setup](VERCEL_SETUP.md#club-login-lab-setup).
 2. **Sign in and create the portal client.** Open `https://auth.pcssclubs.org/lab`, unlock with the Lab access key, and choose **Sign in with school Google**. After **School sign-in complete** appears, use **Create a website client** with the exact portal ID, callback, and post logout URL above. Enter the separate administrator key. Copy the issued client secret immediately; it appears only once. If `portal-prod` already exists, use the guarded rotation form instead of trying to create it again. See [Club Login Lab](#club-login-lab).
@@ -55,7 +55,7 @@ node --env-file=.env.prod dist/clients/provision.js provision \
   --logout-uri https://pcssclubs.org/
 ```
 
-`.env.prod` is an ignored local preparation file; Vercel does not load it automatically. Confirm it targets the intended database before running the command. The CLI prints the new secret once. If the client already exists, use a rotation path. See [client administration](README.md#local-start).
+The example assumes you have created an ignored local `.env.prod` with the correct Production settings; Vercel does not create or load it automatically. Confirm it targets the intended database before running the command. The CLI prints the new secret once. If the client already exists, use a rotation path. See [client administration](README.md#local-start).
 
 ## Connect an individual club
 
@@ -80,7 +80,7 @@ This credential workflow is for a site with an approved hostname. It does not ap
 
 ## Application implementation contract
 
-A club website that does not already support broker OIDC needs server-side integration. The broker's [discovery document](https://auth.pcssclubs.org/.well-known/openid-configuration) is the protocol source of truth. At present, it advertises Authorization Code, `S256` PKCE, `client_secret_post`, and RS256 ID tokens.
+A club website that does not already support broker OIDC needs server-side integration. Once deployed, the broker's [discovery document](https://auth.pcssclubs.org/.well-known/openid-configuration) is the protocol source of truth for that environment. The current implementation advertises Authorization Code, `S256` PKCE, `client_secret_post`, and RS256 ID tokens.
 
 1. Start authorization at `/authorize` with `response_type=code`, registered `client_id`, **exact** `redirect_uri`, a new unpredictable `state`, a new `nonce`, a PKCE S256 `code_challenge`, `code_challenge_method=S256`, and supported scopes such as `openid profile email`. Keep the state and verifier in a short-lived, server-controlled browser flow.
 2. On the callback, check the returned state and error before accepting a code. Exchange the code **once**, from the server, by POSTing form data to `/oauth/token`: `grant_type=authorization_code`, `client_id`, `client_secret`, `code`, the same `redirect_uri`, and the matching `code_verifier`. The broker accepts the client secret in the form body, as advertised by discovery.
